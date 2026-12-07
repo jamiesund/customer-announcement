@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { Field, Section, Segmented, Slider } from '../components/controls'
+import { Field, Section, Segmented } from '../components/controls'
+import { TldrawLogo } from '../components/TldrawLogo'
 import { ExportDialog } from '../components/ExportDialog'
 import { Stage } from '../components/Stage'
 import { hexToRgb } from '../lib/color'
@@ -12,10 +13,15 @@ import {
   FORMATS,
   getFormat,
   type CaptionSize,
+  type Format,
   type Palette,
   type ProjectRecord,
   type Settings,
 } from '../lib/types'
+
+const DEFAULT_FORMAT_IDS = ['square', 'vertical', 'landscape']
+const DEFAULT_FORMATS = DEFAULT_FORMAT_IDS.map((id) => FORMATS.find((f) => f.id === id)!)
+const MORE_FORMATS = FORMATS.filter((f) => !DEFAULT_FORMAT_IDS.includes(f.id))
 
 type SaveState = 'saved' | 'saving' | 'error'
 
@@ -30,6 +36,11 @@ export function Editor() {
   const [logoError, setLogoError] = useState<string | null>(null)
   const [saveState, setSaveState] = useState<SaveState>('saved')
   const [exporting, setExporting] = useState(false)
+  const [dragOver, setDragOver] = useState(false)
+  const [replacing, setReplacing] = useState(false)
+  const [sizesOpen, setSizesOpen] = useState(false)
+  const [addOpen, setAddOpen] = useState(false)
+  const addRef = useRef<HTMLDivElement>(null)
   const fileInput = useRef<HTMLInputElement>(null)
 
   // ── Load ──
@@ -93,14 +104,26 @@ export function Editor() {
 
   // Flush an unsaved change when leaving the editor.
   const pendingSave = useRef<(() => void) | null>(null)
+
+  useEffect(() => {
+    if (!addOpen) return
+    const onPointer = (e: PointerEvent) => {
+      if (!addRef.current?.contains(e.target as Node)) setAddOpen(false)
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setAddOpen(false)
+    }
+    window.addEventListener('pointerdown', onPointer)
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('pointerdown', onPointer)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [addOpen])
   useEffect(() => () => pendingSave.current?.(), [])
 
   const update = useCallback(<K extends keyof Settings>(key: K, value: Settings[K]) => {
     setSettings((s) => (s ? { ...s, [key]: value } : s))
-  }, [])
-
-  const scaleLogo = useCallback((delta: number) => {
-    setSettings((s) => (s ? { ...s, logoScale: clamp(s.logoScale + delta, 0.2, 0.6) } : s))
   }, [])
 
   const handleFile = useCallback(
@@ -117,6 +140,7 @@ export function Editor() {
         setLogo(prepared)
         setLogoName(file.name)
         setLogoVersion((v) => v + 1)
+        setReplacing(false)
         setSettings((s) => (s ? withLogoColors(s, prepared) : s))
       } catch (e) {
         setLogoError((e as Error).message)
@@ -127,6 +151,7 @@ export function Editor() {
 
   const handleSample = useCallback(
     async (fileName: string) => {
+      if (!fileName) return
       const sample = SAMPLE_LOGOS.find((s) => s.fileName === fileName)
       if (!sample) return
       try {
@@ -157,35 +182,32 @@ export function Editor() {
 
   return (
     <div className="editor">
-      <header className="topbar">
-        <div className="topbar-left">
-          <Link to="/" className="back-link">
-            ← Videos
-          </Link>
-          <input
-            className="title-input"
-            value={name}
-            maxLength={80}
-            onChange={(e) => setName(e.target.value)}
-            aria-label="Video name"
-          />
-          <span className={`save-state ${saveState}`}>
-            {saveState === 'saving' ? 'Saving…' : saveState === 'error' ? 'Not saved' : 'Saved'}
-          </span>
-        </div>
-        <button
-          className="button primary"
-          disabled={!logo || selectedFormats.length === 0 || !exportSupported}
-          title={!exportSupported ? 'Video export needs a recent version of Chrome, Edge or Safari' : undefined}
-          onClick={() => setExporting(true)}
-        >
-          Export {selectedFormats.length > 1 ? `${selectedFormats.length} videos` : 'video'}
-        </button>
-      </header>
-
       <div className="editor-body">
         <aside className="sidebar">
-          <Section title="Logo">
+          <div className="sidebar-scroll">
+          <Section
+            title="Logo"
+            lead={
+              <>
+                <TldrawLogo />
+                <div className="project-bar">
+                  <Link to="/" className="back-link">
+                    ← Videos
+                  </Link>
+                  <span className={`save-state ${saveState}`}>
+                    {saveState === 'saving' ? 'Saving…' : saveState === 'error' ? 'Not saved' : 'Saved'}
+                  </span>
+                </div>
+                <input
+                  className="title-input"
+                  value={name}
+                  maxLength={80}
+                  onChange={(e) => setName(e.target.value)}
+                  aria-label="Video name"
+                />
+              </>
+            }
+          >
             <input
               ref={fileInput}
               type="file"
@@ -197,40 +219,63 @@ export function Editor() {
                 e.target.value = ''
               }}
             />
-            {logo ? (
-              <div className="logo-file">
+            {logo && (
+              <div className={`logo-file${replacing ? ' replacing' : ''}`}>
                 <div className="logo-file-thumb">
                   <LogoThumb logo={logo} />
                 </div>
                 <div className="logo-file-name" title={logoName ?? ''}>
                   {logoName ?? 'Logo'}
                 </div>
-                <button className="button small" onClick={() => fileInput.current?.click()}>
+                <button type="button" className="button small" aria-expanded={replacing} onClick={() => setReplacing((open) => !open)}>
                   Replace
                 </button>
               </div>
-            ) : (
-              <button className="dropzone" onClick={() => fileInput.current?.click()}>
-                <strong>Upload logo</strong>
-                <span>SVG or PNG · or drop it on the preview</span>
-              </button>
             )}
-            {SAMPLE_LOGOS.length > 0 && (
-              <select
-                className="input"
-                aria-label="Use a sample logo"
-                value=""
-                onChange={(e) => handleSample(e.target.value)}
-              >
-                <option value="" disabled>
-                  Use a sample logo…
-                </option>
-                {SAMPLE_LOGOS.map((s) => (
-                  <option key={s.fileName} value={s.fileName}>
-                    {s.name}
-                  </option>
-                ))}
-              </select>
+            {(!logo || replacing) && (
+              <div className="logo-picker">
+                <button
+                  type="button"
+                  className={`logo-drop${dragOver ? ' drag-over' : ''}`}
+                  onClick={() => fileInput.current?.click()}
+                  onDragOver={(e) => {
+                    e.preventDefault()
+                    setDragOver(true)
+                  }}
+                  onDragLeave={(e) => {
+                    if (e.currentTarget.contains(e.relatedTarget as Node)) return
+                    setDragOver(false)
+                  }}
+                  onDrop={(e) => {
+                    e.preventDefault()
+                    setDragOver(false)
+                    const file = e.dataTransfer.files[0]
+                    if (file) handleFile(file)
+                  }}
+                >
+                  <strong>Upload logo</strong>
+                  <span>SVG or PNG</span>
+                  <span>or drop it here</span>
+                </button>
+                {SAMPLE_LOGOS.length > 0 && (
+                  <>
+                    <span className="logo-or">or</span>
+                    <select
+                      className="input"
+                      aria-label="Use a sample logo"
+                      value={SAMPLE_LOGOS.some((s) => s.fileName === logoName) ? logoName ?? '' : ''}
+                      onChange={(e) => handleSample(e.target.value)}
+                    >
+                      <option value="">Use a sample logo…</option>
+                      {SAMPLE_LOGOS.map((s) => (
+                        <option key={s.fileName} value={s.fileName}>
+                          {s.name}
+                        </option>
+                      ))}
+                    </select>
+                  </>
+                )}
+              </div>
             )}
             {logoError && <p className="error small">{logoError}</p>}
             {logo?.isOpaque && (
@@ -238,29 +283,17 @@ export function Editor() {
                 This image has a solid background. A transparent PNG or SVG will look much better.
               </p>
             )}
-
-            <Field label="Size">
-              <Slider
-                value={settings.logoScale}
-                min={0.2}
-                max={0.6}
-                onChange={(v) => update('logoScale', v)}
-                format={(v) => `${Math.round(((v - 0.2) / 0.4) * 100)}%`}
-                disabled={!logo}
-              />
-            </Field>
           </Section>
 
           <Section title="Caption">
-            <Field label="Text" hint="Optional. Keep it short — one line.">
-              <input
-                className="input"
-                placeholder="e.g. Welcome, Acme!"
-                value={settings.captionText}
-                maxLength={48}
-                onChange={(e) => update('captionText', e.target.value)}
-              />
-            </Field>
+            <input
+              className="input"
+              aria-label="Caption"
+              placeholder="e.g. Welcome, Acme!"
+              value={settings.captionText}
+              maxLength={48}
+              onChange={(e) => update('captionText', e.target.value)}
+            />
             {settings.captionText.trim() && (
               <Field label="Size">
                 <Segmented<CaptionSize>
@@ -276,59 +309,125 @@ export function Editor() {
             )}
           </Section>
 
-          <Section title="Export sizes" aside={<span className="muted small">{selectedFormats.length} selected</span>}>
-            <div className="formats">
-              {FORMATS.map((f) => {
-                const checked = settings.formats.includes(f.id)
-                return (
-                  <label key={f.id} className={`format ${checked ? 'checked' : ''}`}>
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      onChange={() =>
-                        update('formats', checked ? settings.formats.filter((x) => x !== f.id) : [...settings.formats, f.id])
-                      }
-                    />
-                    <RatioIcon w={f.width} h={f.height} />
-                    <span className="format-text">
-                      <span className="format-title">
-                        {f.label} <span className="muted">{f.ratio}</span>
-                      </span>
-                      <span className="format-use">
-                        {f.width}×{f.height} · {f.use}
-                      </span>
-                    </span>
-                  </label>
-                )
-              })}
-            </div>
-            {!exportSupported && (
-              <p className="notice">Video export needs a recent version of Chrome, Edge or Safari.</p>
+          </div>
+          <div className="sidebar-footer">
+            {sizesOpen && (
+              <div className="sizes-tray" id="export-sizes">
+                <Section title="Export sizes">
+                  <div className="formats">
+                    <p className="format-group">Defaults</p>
+                    {DEFAULT_FORMATS.map((f) => (
+                      <FormatOption
+                        key={f.id}
+                        format={f}
+                        checked={settings.formats.includes(f.id)}
+                        onChange={() =>
+                          update(
+                            'formats',
+                            settings.formats.includes(f.id) ? settings.formats.filter((x) => x !== f.id) : [...settings.formats, f.id],
+                          )
+                        }
+                      />
+                    ))}
+                    <p className="format-group">More</p>
+                    {MORE_FORMATS.map((f) => (
+                      <FormatOption
+                        key={f.id}
+                        format={f}
+                        checked={settings.formats.includes(f.id)}
+                        onChange={() =>
+                          update(
+                            'formats',
+                            settings.formats.includes(f.id) ? settings.formats.filter((x) => x !== f.id) : [...settings.formats, f.id],
+                          )
+                        }
+                      />
+                    ))}
+                  </div>
+                  {!exportSupported && (
+                    <p className="notice">Video export needs a recent version of Chrome, Edge or Safari.</p>
+                  )}
+                </Section>
+              </div>
             )}
-          </Section>
+            <button
+              className="button primary"
+              disabled={!logo || selectedFormats.length === 0 || !exportSupported}
+              title={!exportSupported ? 'Video export needs a recent version of Chrome, Edge or Safari' : undefined}
+              onClick={() => setExporting(true)}
+            >
+              Export {selectedFormats.length > 1 ? `${selectedFormats.length} videos` : 'video'}
+            </button>
+            <button
+              className="button sizes-toggle"
+              aria-expanded={sizesOpen}
+              aria-controls="export-sizes"
+              aria-label={sizesOpen ? 'Hide export sizes' : 'Show export sizes'}
+              onClick={() => setSizesOpen((open) => !open)}
+            >
+              <ChevronIcon />
+            </button>
+          </div>
         </aside>
 
         <main className="editor-main">
-          <div className="format-tabs" role="tablist">
-            {selectedFormats.length === 0 ? (
-              <span className="muted small">Select an export size to preview it</span>
-            ) : (
-              selectedFormats.map((f) => (
+          <Stage settings={settings} logo={logo} format={previewFormat} onDropFile={handleFile}>
+            <div className="format-switcher">
+              <div className="format-tabs" role="tablist">
+                {selectedFormats.length === 0 ? (
+                  <span className="muted small">Select an export size to preview it</span>
+                ) : (
+                  selectedFormats.map((f) => (
+                    <button
+                      key={f.id}
+                      role="tab"
+                      aria-selected={f.id === previewFormat.id}
+                      className={f.id === previewFormat.id ? 'active' : ''}
+                      onClick={() => update('previewFormat', f.id)}
+                    >
+                      <RatioIcon w={f.width} h={f.height} />
+                      {f.ratio}
+                      {f.id === 'landscape-hd' ? ' (small)' : ''}
+                    </button>
+                  ))
+                )}
+              </div>
+              <div className="format-add" ref={addRef}>
                 <button
-                  key={f.id}
-                  role="tab"
-                  aria-selected={f.id === previewFormat.id}
-                  className={f.id === previewFormat.id ? 'active' : ''}
-                  onClick={() => update('previewFormat', f.id)}
+                  className="format-add-button"
+                  aria-expanded={addOpen}
+                  aria-haspopup="menu"
+                  aria-label="Add size"
+                  onClick={() => setAddOpen((open) => !open)}
                 >
-                  <RatioIcon w={f.width} h={f.height} />
-                  {f.ratio}
-                  {f.id === 'landscape-hd' ? ' (small)' : ''}
+                  <PlusIcon />
                 </button>
-              ))
-            )}
-          </div>
-          <Stage settings={settings} logo={logo} format={previewFormat} onScaleLogo={scaleLogo} onDropFile={handleFile} />
+                {addOpen && (
+                  <div className="format-add-menu" role="menu">
+                    {MORE_FORMATS.map((f) => {
+                      const checked = settings.formats.includes(f.id)
+                      return (
+                        <button
+                          key={f.id}
+                          role="menuitemcheckbox"
+                          aria-checked={checked}
+                          className={checked ? 'checked' : ''}
+                          onClick={() =>
+                            update('formats', checked ? settings.formats.filter((x) => x !== f.id) : [...settings.formats, f.id])
+                          }
+                        >
+                          <RatioIcon w={f.width} h={f.height} filled />
+                          <span>
+                            {f.label} <span className="muted">{f.ratio}</span>
+                          </span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+          </Stage>
         </main>
       </div>
 
@@ -345,11 +444,44 @@ export function Editor() {
   )
 }
 
-function RatioIcon({ w, h }: { w: number; h: number }) {
+function PlusIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden>
+      <path d="M7 2.5v9M2.5 7h9" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+function ChevronIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden>
+      <path d="M3 9l4-4 4 4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
+function FormatOption({ format, checked, onChange }: { format: Format; checked: boolean; onChange: () => void }) {
+  return (
+    <label className={`format ${checked ? 'checked' : ''}`}>
+      <RatioIcon w={format.width} h={format.height} filled />
+      <span className="format-text">
+        <span className="format-title">
+          {format.label} <span className="muted">{format.ratio}</span>
+        </span>
+        <span className="format-use">
+          {format.width}×{format.height} · {format.use}
+        </span>
+      </span>
+      <input type="checkbox" checked={checked} onChange={onChange} />
+    </label>
+  )
+}
+
+function RatioIcon({ w, h, filled }: { w: number; h: number; filled?: boolean }) {
   const max = 16
   const s = max / Math.max(w, h)
   return (
-    <span className="ratio-icon" aria-hidden>
+    <span className={`ratio-icon ${filled ? 'filled' : ''}`} aria-hidden>
       <span style={{ width: Math.round(w * s), height: Math.round(h * s) }} />
     </span>
   )
@@ -382,8 +514,4 @@ function withLogoColors(settings: Settings, logo: PreparedLogo): Settings {
     Math.max(lowContrastShare(logo, hexToRgb(p.bgColor)), lowContrastShare(logo, hexToRgb(p.bgColor2))) < 0.2
   const palette = candidates.find(readable) ?? candidates[0]
   return { ...settings, bgColor: palette.bgColor, bgColor2: palette.bgColor2, accentColor: palette.accentColor }
-}
-
-function clamp(v: number, min: number, max: number) {
-  return Math.max(min, Math.min(max, v))
 }

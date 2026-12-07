@@ -1,8 +1,19 @@
 import type { ReactNode } from 'react'
 
-export function Section({ title, children, aside }: { title: string; children: ReactNode; aside?: ReactNode }) {
+export function Section({
+  title,
+  children,
+  aside,
+  lead,
+}: {
+  title: string
+  children: ReactNode
+  aside?: ReactNode
+  lead?: ReactNode
+}) {
   return (
     <section className="section">
+      {lead}
       <div className="section-header">
         <h3>{title}</h3>
         {aside}

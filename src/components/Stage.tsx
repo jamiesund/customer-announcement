@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { PreparedLogo } from '../lib/logo'
 import { renderFrame } from '../lib/render'
 import { LOOP_SECONDS, type Format, type Settings } from '../lib/types'
@@ -13,14 +13,14 @@ export function Stage({
   settings,
   logo,
   format,
-  onScaleLogo,
   onDropFile,
+  children,
 }: {
   settings: Settings
   logo: PreparedLogo | null
   format: Format
-  onScaleLogo: (delta: number) => void
   onDropFile: (file: File) => void
+  children?: ReactNode
 }) {
   const wrapRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -47,7 +47,7 @@ export function Stage({
 
   // Fit the frame into the available space.
   const availW = Math.max(0, box.w - PADDING * 2)
-  const availH = Math.max(0, box.h - PADDING * 2)
+  const availH = Math.max(0, box.h - PADDING * 2 - 64 - 48)
   const fit = Math.min(availW / format.width, availH / format.height)
   const cssW = Math.floor(format.width * fit)
   const cssH = Math.floor(format.height * fit)
@@ -92,20 +92,6 @@ export function Stage({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cssW, cssH])
 
-  // Scroll / pinch over the frame to resize the logo.
-  useEffect(() => {
-    const canvas = canvasRef.current
-    if (!canvas) return
-    const onWheel = (e: WheelEvent) => {
-      if (!live.current.logo) return
-      e.preventDefault()
-      const factor = e.ctrlKey ? 0.01 : 0.0015
-      onScaleLogo(-e.deltaY * factor)
-    }
-    canvas.addEventListener('wheel', onWheel, { passive: false })
-    return () => canvas.removeEventListener('wheel', onWheel)
-  }, [onScaleLogo])
-
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement
@@ -134,6 +120,12 @@ export function Stage({
           if (file) onDropFile(file)
         }}
       >
+        <div className="stage-toolbar">
+          {children}
+          <div className="stage-caption">
+            {format.label} · {format.width}×{format.height} · {format.use}
+          </div>
+        </div>
         <div className="stage-frame" style={{ width: cssW, height: cssH }}>
           <canvas ref={canvasRef} style={{ width: cssW, height: cssH }} />
           {!logo && (
@@ -143,15 +135,9 @@ export function Stage({
             </div>
           )}
         </div>
-        <div className="stage-caption">
-          {format.label} · {format.ratio} · {format.width}×{format.height}
-          {logo && <span className="stage-tip"> · Scroll over the frame to resize the logo</span>}
-        </div>
-      </div>
-
-      <div className="transport">
+        <div className="transport">
         <button className="button transport-play" onClick={() => setPlaying((p) => !p)} aria-label={playing ? 'Pause' : 'Play'}>
-          {playing ? 'Pause' : 'Play'}
+          {playing ? <PauseIcon /> : <PlayIcon />}
         </button>
         <input
           className="transport-scrub"
@@ -167,10 +153,29 @@ export function Stage({
           }}
           aria-label="Timeline"
         />
-        <span className="transport-time mono">
-          {time.toFixed(1)}s / {LOOP_SECONDS.toFixed(1)}s
+        <span className="transport-time">
+          <span>{time.toFixed(1)}</span>
+          <span className="transport-time-sep"> / </span>
+          <span>{LOOP_SECONDS.toFixed(1)}</span>
         </span>
+        </div>
       </div>
     </div>
+  )
+}
+
+function PlayIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden>
+      <path d="M4.2 2.4v9.2l7.6-4.6-7.6-4.6z" fill="currentColor" />
+    </svg>
+  )
+}
+
+function PauseIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden>
+      <path d="M3.2 2.4h2.6v9.2H3.2V2.4zm5 0h2.6v9.2H8.2V2.4z" fill="currentColor" />
+    </svg>
   )
 }
