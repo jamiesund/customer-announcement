@@ -49,7 +49,7 @@ export interface Palette {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  logoScale: 0.34,
+  logoScale: 0.4,
   bgColor: '#f7f7f5',
   bgColor2: '#e6e6e1',
   accentColor: '#3a3a3c',
