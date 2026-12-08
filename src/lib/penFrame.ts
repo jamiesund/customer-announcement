@@ -1,25 +1,40 @@
 import type { PreparedLogo } from './logo'
+import { PEN_LINE_HEIGHT, penFont } from './penFonts'
 import { PEN_INK, drawFreehand } from './penInk'
 import { cumulativeLengths, pointAlong, traceAlpha, type Pt } from './penTrace'
-import { penIntro, preparePenText, type PenText } from './penText'
+import { penIntro } from './penText'
 import { drawTldrawToolbar, toolbarBox } from './penToolbar'
-import type { Settings } from './types'
+import { LOOP_SECONDS, captionFontOf, introWhenOf, type CaptionFont, type IntroWhen, type Settings } from './types'
 
-const CANVAS = '#ffffff'
+const CANVAS = '#F9FAFB'
+/** Seconds before the first action, so the opening matches the blank end of the loop. */
+const TYPE_LEAD = 0.16
+/** Seconds between the intro appearing and the pen, or between the filled logo and the intro. */
+const TYPE_GAP = 0.28
+/** Intro fade-in. Ease-in quad, the same curve the Shapes logo uses as it arrives. */
+const TEXT_FADE = 0.9
+/** How long the finished logo takes to resolve to colour. */
+const FILL_SECONDS = 1
+/** Shortest pen trace when the intro appears afterwards. Extra time goes to the hold. */
+const MIN_DRAW_SECONDS = 2.2
+/**
+ * The finished frame is held, then eased back to the blank opening.
+ * The hold never shrinks for a longer caption. A few blank frames at the
+ * end match t = 0, so the loop joins with nothing in motion.
+ */
+const HOLD_SECONDS = 1.7
+const FADE_SECONDS = 0.55
+const REST_SECONDS = 0.18
 
 /**
- * Pen style. The toolbar stays on screen. The pen writes the intro, then traces
+ * Pen style. The toolbar stays on screen with the pen selected. The intro
+ * appears in one of tldraw's four fonts. Before shows it first, then the pen
+ * draws. After draws the logo first, then the intro appears. The pen traces
  * the logo in black. The trace fills in, and a coloured logo resolves to the
  * uploaded artwork once that fill is done.
  *
- * The pen keeps one speed for the whole path. That speed is the length of the
- * writing, the move onto the logo, and the logo outline, divided by the time
- * before the fill. A longer caption or a larger logo is drawn faster, but the
- * speed does not change mid-stroke.
- *
- * With both text and a logo the path runs from 0.02 to 0.74, then
- *   0.74–0.90 fill, then colour
- *   0.90–1.00 hold, pen tool stays selected
+ * Both orders end the same way: the finished frame holds, then the ink and
+ * the logo fade out to the blank canvas the loop opened on.
  */
 export function renderPenFrame(
   ctx: CanvasRenderingContext2D,
@@ -31,35 +46,33 @@ export function renderPenFrame(
 ) {
   const p = ((phase % 1) + 1) % 1
   const intro = penIntro(settings.captionText)
-  const text = intro ? preparePenText(intro) : null
+  const font = captionFontOf(settings.captionFont)
+  const when = introWhenOf(settings.introWhen)
   const contours = logo ? logoContours(logo) : []
   ctx.save()
   ctx.fillStyle = CANVAS
   ctx.fillRect(0, 0, W, H)
 
-  const scene = layout(W, H, settings, logo, text)
-  const journey = buildJourney(text, logo, contours, scene, !!intro, !!logo)
+  const scene = layout(ctx, W, H, settings, logo, intro, font)
+  const journey = buildJourney(logo, contours, scene, intro, !!logo, when)
   const along = span(p, journey.draw0, journey.draw1)
   const dist = along * journey.total
   const fillT = span(p, journey.draw1, journey.fill1)
   const settled = clamp((p - journey.fill1) / 0.035)
+  const shown = intro && p >= journey.type0 ? intro : ''
+  const alpha = presence(p, journey.fade0, journey.fade1)
+  const textAlpha = shown ? easeInQuad(span(p, journey.type0, journey.type0 + TEXT_FADE / LOOP_SECONDS)) * alpha : 0
 
-  if (journey.logoFrom > 0) {
-    ctx.save()
-    ctx.fillStyle = PEN_INK
-    drawInk(ctx, journey.segs, 0, journey.logoFrom, dist, scene.textStroke)
-    ctx.restore()
-  }
-  if (logo && scene.logoW > 0) {
-    drawLogo(ctx, logo, journey.segs, journey.logoFrom, dist, scene, fillT)
+  if (textAlpha > 0.001 && scene.textSize > 0) drawTyped(ctx, shown, scene, textAlpha)
+  if (alpha > 0 && logo && scene.logoW > 0) {
+    drawLogo(ctx, logo, journey.segs, dist, scene, fillT, alpha)
   }
 
   drawTldrawToolbar(ctx, W, H, 'pen', 0)
 
-  const tip = fillT <= 0 ? tipAt(journey.segs, dist) : null
-  if (tip && settled <= 0) {
-    drawCrosshair(ctx, tip.x, tip.y, toolbarBox(W, H).scale)
-  }
+  const drawing = p >= journey.draw0 && fillT <= 0 && settled <= 0
+  const tip = drawing ? tipAt(journey.segs, dist) : null
+  if (tip) drawCrosshair(ctx, tip.x, tip.y, toolbarBox(W, H).scale)
   ctx.restore()
 }
 
@@ -68,7 +81,8 @@ interface Scene {
   textY: number
   textW: number
   textH: number
-  textStroke: number
+  textSize: number
+  font: CaptionFont
   logoX: number
   logoY: number
   logoW: number
@@ -78,48 +92,94 @@ interface Scene {
 
 interface Journey {
   segs: Seg[]
-  /** First segment that belongs to the logo. Text, and the move onto the logo, come before it. */
-  logoFrom: number
   total: number
+  type0: number
+  type1: number
   draw0: number
   draw1: number
   fill1: number
+  fade0: number
+  fade1: number
 }
 
-function schedule(hasText: boolean, hasLogo: boolean): Pick<Journey, 'draw0' | 'draw1' | 'fill1'> {
-  if (hasText && hasLogo) return { draw0: 0.02, draw1: 0.74, fill1: 0.9 }
-  if (hasLogo) return { draw0: 0.03, draw1: 0.7, fill1: 0.88 }
-  return { draw0: 0.03, draw1: 0.5, fill1: 0.62 }
+type Beats = Pick<Journey, 'type0' | 'type1' | 'draw0' | 'draw1' | 'fill1' | 'fade0' | 'fade1'>
+
+function phase(seconds: number): number {
+  return seconds / LOOP_SECONDS
+}
+
+/** Fade finishes before the last frames, which stay blank so they match t = 0. */
+function loopTail(): { fade0: number; fade1: number; contentEnd: number } {
+  const fade1 = 1 - phase(REST_SECONDS)
+  const fade0 = fade1 - phase(FADE_SECONDS)
+  return { fade0, fade1, contentEnd: fade0 - phase(HOLD_SECONDS) }
+}
+
+function schedule(text: string, hasLogo: boolean, when: IntroWhen): Beats {
+  const tail = loopTail()
+  const done = tail.contentEnd
+  if (text && hasLogo && when === 'after') {
+    const draw0 = phase(TYPE_LEAD)
+    const draw1 = draw0 + phase(MIN_DRAW_SECONDS)
+    const fill1 = draw1 + phase(FILL_SECONDS)
+    const type0 = fill1 + phase(TYPE_GAP)
+    return { type0, type1: type0, draw0, draw1, fill1, fade0: tail.fade0, fade1: tail.fade1 }
+  }
+  if (text && hasLogo) {
+    const type0 = phase(TYPE_LEAD)
+    const draw0 = type0 + phase(TYPE_GAP)
+    const fill1 = done
+    const draw1 = Math.min(fill1 - phase(0.4), Math.max(draw0 + phase(0.8), fill1 - phase(FILL_SECONDS)))
+    return { type0, type1: type0, draw0, draw1, fill1, fade0: tail.fade0, fade1: tail.fade1 }
+  }
+  if (hasLogo) {
+    const draw0 = 0.03
+    const fill1 = done
+    return {
+      type0: 0,
+      type1: 0,
+      draw0,
+      draw1: fill1 - phase(FILL_SECONDS),
+      fill1,
+      fade0: tail.fade0,
+      fade1: tail.fade1,
+    }
+  }
+  if (text) {
+    const type0 = phase(TYPE_LEAD)
+    return { type0, type1: type0, draw0: 1, draw1: 1, fill1: 1, fade0: tail.fade0, fade1: tail.fade1 }
+  }
+  return { type0: 0, type1: 0, draw0: 0.03, draw1: done - phase(FILL_SECONDS), fill1: done, fade0: tail.fade0, fade1: tail.fade1 }
+}
+
+function presence(p: number, fade0: number, fade1: number): number {
+  if (p <= fade0) return 1
+  if (p >= fade1) return 0
+  const eased = easeInOutSine((p - fade0) / (fade1 - fade0))
+  return eased > 0.999 ? 0 : 1 - eased
+}
+
+function easeInOutSine(t: number): number {
+  return -(Math.cos(Math.PI * t) - 1) / 2
+}
+
+/** Same arrival curve as the Shapes logo. */
+function easeInQuad(t: number): number {
+  return t * t
 }
 
 function buildJourney(
-  text: PenText | null,
   logo: PreparedLogo | null,
   contours: Pt[][],
   scene: Scene,
-  hasText: boolean,
+  text: string,
   hasLogo: boolean,
+  when: IntroWhen,
 ): Journey {
-  const textSegs =
-    text && text.strokes.length && text.width > 0
-      ? placeStrokes(text.strokes, scene.textX, scene.textY, scene.textW / text.width, scene.textH / text.height, true)
-      : []
-  const logoSegs =
+  const segs =
     logo && contours.length && logo.width > 0 && scene.logoW > 0
       ? placeStrokes(contours, scene.logoX, scene.logoY, scene.logoW / logo.width, scene.logoH / logo.height, true)
       : []
-
-  const segs = [...textSegs]
-  const from = endOf(textSegs)
-  const to = startOf(logoSegs)
-  if (from && to && Math.hypot(to.x - from.x, to.y - from.y) > 2) {
-    const hop = [from, to]
-    const cum = cumulativeLengths(hop)
-    const total = cum[cum.length - 1] ?? 0
-    if (total > 0) segs.push({ pts: hop, cum, total, draw: false, start: 0 })
-  }
-  const logoFrom = segs.length
-  segs.push(...logoSegs)
 
   let cursor = 0
   for (const seg of segs) {
@@ -127,7 +187,18 @@ function buildJourney(
     cursor += seg.total
   }
 
-  return { segs, logoFrom, total: cursor, ...schedule(hasText, hasLogo) }
+  return { segs, total: cursor, ...schedule(text, hasLogo && segs.length > 0, when) }
+}
+
+function drawTyped(ctx: CanvasRenderingContext2D, shown: string, scene: Scene, alpha: number) {
+  ctx.save()
+  ctx.globalAlpha = alpha
+  ctx.font = penFont(scene.font, scene.textSize)
+  ctx.fillStyle = PEN_INK
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'middle'
+  ctx.fillText(shown, scene.textX, scene.textY + scene.textH / 2)
+  ctx.restore()
 }
 
 /** 16:9, 16:9 small, 1.91:1, and 4:3. The logo stays centred and a little narrower. */
@@ -137,11 +208,13 @@ function isWideFrame(W: number, H: number): boolean {
 }
 
 function layout(
+  ctx: CanvasRenderingContext2D,
   W: number,
   H: number,
   settings: Settings,
   logo: PreparedLogo | null,
-  text: PenText | null,
+  intro: string,
+  font: CaptionFont,
 ): Scene {
   const minSide = Math.min(W, H)
   const bar = toolbarBox(W, H)
@@ -149,16 +222,23 @@ function layout(
   const bottom = bar.top - minSide * 0.035
   const availH = Math.max(minSide * 0.24, bottom - top)
   const availW = Math.min(W * 0.86, W - minSide * 0.08)
-  const gapGuess = text && logo ? minSide * 0.04 : 0
-  const textRoom = text ? availH * (logo ? 0.32 : 0.62) : 0
+  const gapGuess = intro && logo ? minSide * 0.04 : 0
+  const textRoom = intro ? availH * (logo ? 0.32 : 0.62) : 0
   const logoRoom = logo ? Math.max(minSide * 0.18, availH - textRoom - gapGuess) : 0
 
+  let textSize = 0
   let textW = 0
   let textH = 0
-  if (text && text.width > 0 && text.height > 0) {
-    const scale = Math.min(availW / text.width, textRoom / text.height)
-    textW = text.width * scale
-    textH = text.height * scale
+  if (intro) {
+    textSize = Math.min(minSide * 0.064, textRoom / PEN_LINE_HEIGHT)
+    ctx.font = penFont(font, textSize)
+    textW = ctx.measureText(intro).width
+    if (textW > availW && textW > 0) {
+      textSize *= availW / textW
+      ctx.font = penFont(font, textSize)
+      textW = ctx.measureText(intro).width
+    }
+    textH = textSize * PEN_LINE_HEIGHT
   }
 
   const wide = isWideFrame(W, H)
@@ -189,7 +269,8 @@ function layout(
     textY,
     textW,
     textH,
-    textStroke: Math.max(2, textH * 0.034),
+    textSize,
+    font,
     logoX: (W - logoW) / 2,
     logoY,
     logoW,
@@ -202,34 +283,26 @@ function drawLogo(
   ctx: CanvasRenderingContext2D,
   logo: PreparedLogo,
   segs: Seg[],
-  logoFrom: number,
   dist: number,
   scene: Scene,
   fillT: number,
+  alpha: number,
 ) {
   const hasColor = logo.brandColors.length > 0
-  const grayT = hasColor ? clamp(fillT / 0.42) : fillT
-  const colorT = hasColor ? clamp((fillT - 0.5) / 0.5) : 0
+  const reveal = clamp(fillT)
 
   ctx.save()
   ctx.fillStyle = PEN_INK
-  ctx.globalAlpha = 1 - grayT
-  drawInk(ctx, segs, logoFrom, segs.length, dist, scene.logoStroke)
+  ctx.globalAlpha = (1 - reveal) * alpha
+  drawInk(ctx, segs, 0, segs.length, dist, scene.logoStroke)
   ctx.restore()
 
-  if (grayT > 0) {
-    ctx.save()
-    ctx.globalAlpha = grayT * (1 - colorT)
-    ctx.drawImage(grayscaleOf(logo), scene.logoX, scene.logoY, scene.logoW, scene.logoH)
-    ctx.restore()
-  }
-  if (colorT > 0) {
-    ctx.save()
-    ctx.globalAlpha = colorT
-    ctx.imageSmoothingQuality = 'high'
-    ctx.drawImage(logo.image, scene.logoX, scene.logoY, scene.logoW, scene.logoH)
-    ctx.restore()
-  }
+  if (reveal <= 0) return
+  ctx.save()
+  ctx.globalAlpha = reveal * alpha
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(hasColor ? logo.image : grayscaleOf(logo), scene.logoX, scene.logoY, scene.logoW, scene.logoH)
+  ctx.restore()
 }
 
 interface Seg {
@@ -310,16 +383,6 @@ function prefix(seg: Seg, dist: number): Pt[] {
   }
   if (out.length < 2) out.push(seg.pts[Math.min(1, seg.pts.length - 1)])
   return out
-}
-
-function startOf(segs: Seg[]): Pt | null {
-  return segs[0]?.pts[0] ?? null
-}
-
-function endOf(segs: Seg[]): Pt | null {
-  const last = segs[segs.length - 1]
-  if (!last || !last.pts.length) return null
-  return last.pts[last.pts.length - 1]
 }
 
 /** The draw tool's cross cursor, from the SDK stylesheet. Hotspot is the centre. */

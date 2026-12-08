@@ -1,6 +1,6 @@
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { SHAPE_ICON_PATH } from '../lib/penToolbar'
-import { SHAPE_PALETTE, type ShapeColor, type ShapeKind } from '../lib/types'
+import { SHAPE_PALETTE, type ShapeColor, type ShapeKind, type WallMotion } from '../lib/types'
 
 export function Section({
   title,
@@ -41,12 +41,14 @@ export function Segmented<T extends string>({
   onChange,
   disabled,
   label,
+  tooltips,
 }: {
   value: T
-  options: { value: T; label: string; icon?: ReactNode }[]
+  options: { value: T; label: string; icon?: ReactNode; style?: CSSProperties }[]
   onChange: (v: T) => void
   disabled?: boolean
   label?: string
+  tooltips?: boolean
 }) {
   return (
     <div className="segmented" role="radiogroup" aria-label={label}>
@@ -59,12 +61,43 @@ export function Segmented<T extends string>({
           aria-checked={value === o.value}
           className={value === o.value ? 'active' : ''}
           disabled={disabled}
+          style={o.style}
+          data-tooltip={tooltips ? o.label : undefined}
           onClick={() => onChange(o.value)}
         >
           {o.icon ?? o.label}
         </button>
       ))}
     </div>
+  )
+}
+
+const DIRECTION_STROKE = {
+  fill: 'none',
+  stroke: 'currentColor',
+  strokeWidth: 1.5,
+  strokeLinecap: 'round' as const,
+  strokeLinejoin: 'round' as const,
+}
+
+/** Centre is the inward arrows. Diagonal is the corner arrow. Horizontal is the row. */
+export function DirectionIcon({ direction }: { direction: WallMotion }) {
+  return (
+    <svg className="shape-icon" viewBox="0 0 24 24" aria-hidden="true">
+      {direction === 'centre' ? (
+        <>
+          <path d="M13.75 3.75V10.25M13.75 10.25H20.25M13.75 10.25L20.25 3.75" {...DIRECTION_STROKE} />
+          <path d="M10.25 20.25V13.75M10.25 13.75H3.75M10.25 13.75L3.75 20.25" {...DIRECTION_STROKE} />
+        </>
+      ) : direction === 'diagonal' ? (
+        <path d="M18.25 15.25V5.75M18.25 5.75H8.75M18.25 5.75L6 18" {...DIRECTION_STROKE} />
+      ) : (
+        <>
+          <path d="M14 5.75L20.25 12L14 18.25" {...DIRECTION_STROKE} />
+          <path d="M19.5 12H3.75" {...DIRECTION_STROKE} />
+        </>
+      )}
+    </svg>
   )
 }
 

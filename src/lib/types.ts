@@ -69,6 +69,22 @@ export function wallSeedOf(value: number | undefined): number {
 
 export type IntroWhen = 'before' | 'after'
 
+/** Frames direction. Centre zooms into the grid. Diagonal travels bottom-left to top-right. Horizontal travels a row. */
+export type WallMotion = 'centre' | 'diagonal' | 'horizontal'
+
+export function wallMotionOf(value: unknown): WallMotion {
+  if (value === 'horizontal') return 'horizontal'
+  if (value === 'diagonal' || value === 'slide') return 'diagonal'
+  return 'centre'
+}
+
+/** tldraw's text fonts: Draw, Sans, Serif, Mono. */
+export type CaptionFont = 'draw' | 'sans' | 'serif' | 'mono'
+
+export function captionFontOf(value: unknown): CaptionFont {
+  return value === 'sans' || value === 'serif' || value === 'mono' ? value : 'draw'
+}
+
 export function introWhenOf(value: unknown): IntroWhen {
   return value === 'after' ? 'after' : 'before'
 }
@@ -93,8 +109,10 @@ export interface Settings {
   bgColor2: string
   accentColor: string
   captionText: string
+  /** Draw only. Which tldraw typeface types the intro. */
+  captionFont: CaptionFont
   captionSize: CaptionSize
-  /** Frames only. When the intro types on, relative to the logo landing. */
+  /** Draw and Frames. When the intro types on, relative to the logo. */
   introWhen: IntroWhen
   /** Pen writes the intro. Shapes fly in around the logo. Logo wall sets it on a card. */
   style: AnimationStyle
@@ -106,6 +124,8 @@ export interface Settings {
   arrowCount: number
   /** Shuffles the 24 wall logos. Stable for one video, new for each project. */
   wallSeed: number
+  /** Frames. Centre, diagonal, or a horizontal row. */
+  wallMotion: WallMotion
   formats: string[]
   previewFormat: string
 }
@@ -120,13 +140,13 @@ export interface Format {
 }
 
 export const FORMATS: Format[] = [
-  { id: 'square', label: 'Square', ratio: '1:1', width: 1080, height: 1080, use: 'Instagram, LinkedIn, X feed' },
-  { id: 'portrait', label: 'Portrait', ratio: '4:5', width: 1080, height: 1350, use: 'Instagram & LinkedIn feed' },
-  { id: 'vertical', label: 'Vertical', ratio: '9:16', width: 1080, height: 1920, use: 'Stories, Reels, TikTok, Shorts' },
-  { id: 'landscape', label: 'Landscape', ratio: '16:9', width: 1920, height: 1080, use: 'YouTube, X, LinkedIn' },
-  { id: 'landscape-hd', label: 'Landscape (small)', ratio: '16:9', width: 1280, height: 720, use: 'Smaller file for quick sharing' },
-  { id: 'link', label: 'Link post', ratio: '1.91:1', width: 1200, height: 628, use: 'LinkedIn & Facebook link posts' },
-  { id: 'classic', label: 'Classic', ratio: '4:3', width: 1440, height: 1080, use: 'Slides, web embeds' },
+  { id: 'square', label: 'Instagram, LinkedIn, X', ratio: '1:1', width: 1080, height: 1080, use: 'Instagram, LinkedIn, X feed' },
+  { id: 'portrait', label: 'Instagram, LinkedIn', ratio: '4:5', width: 1080, height: 1350, use: 'Instagram & LinkedIn feed' },
+  { id: 'vertical', label: 'Stories, Reels, TikTok, Shorts', ratio: '9:16', width: 1080, height: 1920, use: 'Stories, Reels, TikTok, Shorts' },
+  { id: 'landscape', label: 'YouTube, X, LinkedIn', ratio: '16:9', width: 1920, height: 1080, use: 'YouTube, X, LinkedIn' },
+  { id: 'landscape-hd', label: 'YouTube, X, LinkedIn (small)', ratio: '16:9', width: 1280, height: 720, use: 'Smaller file for quick sharing' },
+  { id: 'link', label: 'LinkedIn, Facebook', ratio: '1.91:1', width: 1200, height: 628, use: 'LinkedIn & Facebook link posts' },
+  { id: 'classic', label: 'Slides, web embeds', ratio: '4:3', width: 1440, height: 1080, use: 'Slides, web embeds' },
 ]
 
 export function getFormat(id: string): Format {
@@ -147,6 +167,7 @@ export const DEFAULT_SETTINGS: Settings = {
   bgColor2: '#e6e6e1',
   accentColor: '#3a3a3c',
   captionText: '',
+  captionFont: 'draw',
   captionSize: 'medium',
   introWhen: 'before',
   style: 'pen',
@@ -154,6 +175,7 @@ export const DEFAULT_SETTINGS: Settings = {
   shapeColors: {},
   arrowCount: 16,
   wallSeed: 1,
+  wallMotion: 'centre',
   formats: ['square', 'vertical', 'landscape'],
   previewFormat: 'square',
 }

@@ -1,0 +1,8 @@
+Shantell Sans (tldraw Draw)
+Copyright 2023 The Shantell Sans Project Authors (https://github.com/arrowtype/shantell-sans)
+
+IBM Plex Sans, IBM Plex Serif, and IBM Plex Mono (tldraw Sans, Serif, Mono)
+Copyright 2017 IBM Corp. (https://github.com/IBM/plex)
+
+These fonts are licensed under the SIL Open Font License, Version 1.1.
+The license text is in OFL.txt in this folder.
