@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { Field, Section, Segmented } from '../components/controls'
+import { Section } from '../components/controls'
 import { TldrawLogo } from '../components/TldrawLogo'
 import { ExportDialog } from '../components/ExportDialog'
 import { Stage } from '../components/Stage'
@@ -12,7 +12,9 @@ import { loadSampleLogo, SAMPLE_LOGOS } from '../lib/samples'
 import {
   FORMATS,
   getFormat,
-  type CaptionSize,
+  isPenPreset,
+  PEN_CAPTION_LIMIT,
+  PEN_CAPTIONS,
   type Format,
   type Palette,
   type ProjectRecord,
@@ -39,8 +41,9 @@ export function Editor() {
   const [dragOver, setDragOver] = useState(false)
   const [replacing, setReplacing] = useState(false)
   const [sizesOpen, setSizesOpen] = useState(false)
-  const [addOpen, setAddOpen] = useState(false)
-  const addRef = useRef<HTMLDivElement>(null)
+  // Which export size the stage is showing. Preview-only — not part of the saved project.
+  const [previewId, setPreviewId] = useState<string | null>(null)
+  const customInputRef = useRef<HTMLInputElement>(null)
   const fileInput = useRef<HTMLInputElement>(null)
 
   // ── Load ──
@@ -68,6 +71,7 @@ export function Editor() {
       setProject(p)
       setLogo(prepared)
       setSettings(prepared ? withLogoColors(p.settings, prepared) : p.settings)
+      setPreviewId(p.settings.previewFormat)
       setName(p.name)
       setLogoName(p.logoName)
     })()
@@ -105,21 +109,6 @@ export function Editor() {
   // Flush an unsaved change when leaving the editor.
   const pendingSave = useRef<(() => void) | null>(null)
 
-  useEffect(() => {
-    if (!addOpen) return
-    const onPointer = (e: PointerEvent) => {
-      if (!addRef.current?.contains(e.target as Node)) setAddOpen(false)
-    }
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setAddOpen(false)
-    }
-    window.addEventListener('pointerdown', onPointer)
-    window.addEventListener('keydown', onKey)
-    return () => {
-      window.removeEventListener('pointerdown', onPointer)
-      window.removeEventListener('keydown', onKey)
-    }
-  }, [addOpen])
   useEffect(() => () => pendingSave.current?.(), [])
 
   const update = useCallback(<K extends keyof Settings>(key: K, value: Settings[K]) => {
@@ -176,7 +165,7 @@ export function Editor() {
   if (!project || !settings) return null
 
   const selectedFormats = FORMATS.filter((f) => settings.formats.includes(f.id))
-  const previewFormat = selectedFormats.find((f) => f.id === settings.previewFormat) ?? selectedFormats[0] ?? getFormat('square')
+  const previewFormat = selectedFormats.find((f) => f.id === previewId) ?? selectedFormats[0] ?? getFormat('square')
 
   const exportSupported = canExportVideo()
 
@@ -285,34 +274,72 @@ export function Editor() {
             )}
           </Section>
 
-          <Section title="Caption">
-            <input
-              className="input"
-              aria-label="Caption"
-              placeholder="e.g. Welcome, Acme!"
-              value={settings.captionText}
-              maxLength={48}
-              onChange={(e) => update('captionText', e.target.value)}
-            />
-            {settings.captionText.trim() && (
-              <Field label="Size">
-                <Segmented<CaptionSize>
-                  value={settings.captionSize}
-                  onChange={(v) => update('captionSize', v)}
-                  options={[
-                    { value: 'small', label: 'Small' },
-                    { value: 'medium', label: 'Medium' },
-                    { value: 'large', label: 'Large' },
-                  ]}
-                />
-              </Field>
-            )}
-          </Section>
+          <Section title="Intro">
+              <div className="presets">
+                {PEN_CAPTIONS.map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    className={settings.captionText.trim() === preset ? 'active' : ''}
+                    aria-pressed={settings.captionText.trim() === preset}
+                    onClick={() => update('captionText', preset)}
+                  >
+                    {preset}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  className={!isPenPreset(settings.captionText) ? 'active' : ''}
+                  aria-pressed={!isPenPreset(settings.captionText)}
+                  onClick={() => {
+                    if (isPenPreset(settings.captionText)) update('captionText', '')
+                    customInputRef.current?.focus()
+                  }}
+                >
+                  Custom
+                </button>
+              </div>
+              <input
+                ref={customInputRef}
+                className="input"
+                aria-label="Intro text"
+                placeholder="Type your own"
+                value={settings.captionText.slice(0, PEN_CAPTION_LIMIT)}
+                maxLength={PEN_CAPTION_LIMIT}
+                onChange={(e) => update('captionText', e.target.value.slice(0, PEN_CAPTION_LIMIT))}
+              />
+              <span className="field-hint">
+                {Math.min(settings.captionText.length, PEN_CAPTION_LIMIT)}/{PEN_CAPTION_LIMIT}
+              </span>
+            </Section>
 
           </div>
           <div className="sidebar-footer">
-            {sizesOpen && (
-              <div className="sizes-tray" id="export-sizes">
+            {selectedFormats.length > 0 && (
+              <button
+                type="button"
+                className={`selected-formats-clip${sizesOpen ? '' : ' open'}`}
+                aria-expanded={sizesOpen}
+                aria-controls="export-sizes"
+                aria-label="Show export sizes"
+                inert={sizesOpen}
+                aria-hidden={sizesOpen}
+                onClick={() => setSizesOpen((open) => !open)}
+              >
+                <span className="selected-formats">
+                  {selectedFormats.map((f) => (
+                    <span key={f.id} className="selected-format">
+                      <RatioIcon w={f.width} h={f.height} />
+                      <span className="selected-format-label">{f.label}</span>
+                      <span className="muted">{f.ratio}</span>
+                    </span>
+                  ))}
+                </span>
+              </button>
+            )}
+            <div className={`sizes-tray-clip${sizesOpen ? ' open' : ''}`}>
+              <div className="sizes-tray" inert={!sizesOpen} aria-hidden={!sizesOpen}>
+                <div className="sizes-tray-body" id="export-sizes">
                 <Section title="Export sizes">
                   <div className="formats">
                     <p className="format-group">Defaults</p>
@@ -348,25 +375,28 @@ export function Editor() {
                     <p className="notice">Video export needs a recent version of Chrome, Edge or Safari.</p>
                   )}
                 </Section>
+                </div>
               </div>
-            )}
-            <button
-              className="button primary"
-              disabled={!logo || selectedFormats.length === 0 || !exportSupported}
-              title={!exportSupported ? 'Video export needs a recent version of Chrome, Edge or Safari' : undefined}
-              onClick={() => setExporting(true)}
-            >
-              Export {selectedFormats.length > 1 ? `${selectedFormats.length} videos` : 'video'}
-            </button>
-            <button
-              className="button sizes-toggle"
-              aria-expanded={sizesOpen}
-              aria-controls="export-sizes"
-              aria-label={sizesOpen ? 'Hide export sizes' : 'Show export sizes'}
-              onClick={() => setSizesOpen((open) => !open)}
-            >
-              <ChevronIcon />
-            </button>
+            </div>
+            <div className="sidebar-footer-actions">
+              <button
+                className="button primary"
+                disabled={!logo || selectedFormats.length === 0 || !exportSupported}
+                title={!exportSupported ? 'Video export needs a recent version of Chrome, Edge or Safari' : undefined}
+                onClick={() => setExporting(true)}
+              >
+                Export {selectedFormats.length > 1 ? `${selectedFormats.length} videos` : 'video'}
+              </button>
+              <button
+                className="button sizes-toggle"
+                aria-expanded={sizesOpen}
+                aria-controls="export-sizes"
+                aria-label={sizesOpen ? 'Hide export sizes' : 'Show export sizes'}
+                onClick={() => setSizesOpen((open) => !open)}
+              >
+                <ChevronIcon />
+              </button>
+            </div>
           </div>
         </aside>
 
@@ -383,47 +413,13 @@ export function Editor() {
                       role="tab"
                       aria-selected={f.id === previewFormat.id}
                       className={f.id === previewFormat.id ? 'active' : ''}
-                      onClick={() => update('previewFormat', f.id)}
+                      onClick={() => setPreviewId(f.id)}
                     >
                       <RatioIcon w={f.width} h={f.height} />
                       {f.ratio}
                       {f.id === 'landscape-hd' ? ' (small)' : ''}
                     </button>
                   ))
-                )}
-              </div>
-              <div className="format-add" ref={addRef}>
-                <button
-                  className="format-add-button"
-                  aria-expanded={addOpen}
-                  aria-haspopup="menu"
-                  aria-label="Add size"
-                  onClick={() => setAddOpen((open) => !open)}
-                >
-                  <PlusIcon />
-                </button>
-                {addOpen && (
-                  <div className="format-add-menu" role="menu">
-                    {MORE_FORMATS.map((f) => {
-                      const checked = settings.formats.includes(f.id)
-                      return (
-                        <button
-                          key={f.id}
-                          role="menuitemcheckbox"
-                          aria-checked={checked}
-                          className={checked ? 'checked' : ''}
-                          onClick={() =>
-                            update('formats', checked ? settings.formats.filter((x) => x !== f.id) : [...settings.formats, f.id])
-                          }
-                        >
-                          <RatioIcon w={f.width} h={f.height} filled />
-                          <span>
-                            {f.label} <span className="muted">{f.ratio}</span>
-                          </span>
-                        </button>
-                      )
-                    })}
-                  </div>
                 )}
               </div>
             </div>
@@ -444,14 +440,6 @@ export function Editor() {
   )
 }
 
-function PlusIcon() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden>
-      <path d="M7 2.5v9M2.5 7h9" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-    </svg>
-  )
-}
-
 function ChevronIcon() {
   return (
     <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden>
@@ -463,7 +451,7 @@ function ChevronIcon() {
 function FormatOption({ format, checked, onChange }: { format: Format; checked: boolean; onChange: () => void }) {
   return (
     <label className={`format ${checked ? 'checked' : ''}`}>
-      <RatioIcon w={format.width} h={format.height} filled />
+      <RatioIcon w={format.width} h={format.height} />
       <span className="format-text">
         <span className="format-title">
           {format.label} <span className="muted">{format.ratio}</span>
@@ -477,11 +465,11 @@ function FormatOption({ format, checked, onChange }: { format: Format; checked: 
   )
 }
 
-function RatioIcon({ w, h, filled }: { w: number; h: number; filled?: boolean }) {
+function RatioIcon({ w, h }: { w: number; h: number }) {
   const max = 16
   const s = max / Math.max(w, h)
   return (
-    <span className={`ratio-icon ${filled ? 'filled' : ''}`} aria-hidden>
+    <span className="ratio-icon" aria-hidden>
       <span style={{ width: Math.round(w * s), height: Math.round(h * s) }} />
     </span>
   )
