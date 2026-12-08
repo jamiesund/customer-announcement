@@ -139,6 +139,7 @@ const paths = TOOLS.map((tool) => tool.parts.map((part) => new Path2D(part.d)))
 /** The geo tool shows the shape that is flying in. Same 30×30, 2px stroke icons. */
 export const SHAPE_ICON_PATH = {
   arrow: 'M15 2.823 3.346 16.987a1 1 0 0 0 .772 1.636H8.2v8.2h13.6v-8.2h4.082a1 1 0 0 0 .772-1.636z',
+  rectangle: 'M25 3a2 2 0 0 1 2 2v20a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z',
   heart:
     'M2 10.118C2 .954 14.025.954 15 8.31c.975-7.355 13-7.355 13 1.81 0 7.835-9.75 10.85-13 16.88-3.25-6.03-13-9.044-13-16.882',
   star: 'm7.347 17.74-.81.587.81-.588-4.113-5.66 6.654-2.161a2 2 0 0 0 1-.727L15 3.531l4.112 5.66.809-.588-.81.588a2 2 0 0 0 1.001.727l6.654 2.161-4.113 5.66a2 2 0 0 0-.382 1.176v6.996l-6.653-2.162-.309.95.31-.95a2 2 0 0 0-1.237 0l.309.95-.31-.95-6.653 2.162v-6.996a2 2 0 0 0-.381-1.176Z',
@@ -146,6 +147,7 @@ export const SHAPE_ICON_PATH = {
 
 const SHAPE_ICON: Record<keyof typeof SHAPE_ICON_PATH, Path2D> = {
   arrow: new Path2D(SHAPE_ICON_PATH.arrow),
+  rectangle: new Path2D(SHAPE_ICON_PATH.rectangle),
   heart: new Path2D(SHAPE_ICON_PATH.heart),
   star: new Path2D(SHAPE_ICON_PATH.star),
 }
@@ -155,7 +157,14 @@ export function toolbarBox(W: number, H: number): ToolbarBox {
   return { top: m.actionY, button: m.button, scale: m.s }
 }
 
-export function drawTldrawToolbar(ctx: CanvasRenderingContext2D, W: number, H: number, tool: PenTool, actionsAlpha: number) {
+export function drawTldrawToolbar(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  H: number,
+  tool: PenTool,
+  actionsAlpha: number,
+  geo: keyof typeof SHAPE_ICON_PATH = 'arrow',
+) {
   const m = metrics(W, H)
   const active = tool === 'select' ? 0 : tool === 'pen' ? 2 : 8
 
@@ -185,7 +194,7 @@ export function drawTldrawToolbar(ctx: CanvasRenderingContext2D, W: number, H: n
       ctx.fill()
     }
     const color = i === active ? ON_BLUE : i === 0 ? SELECT_ICON : ICON
-    drawParts(ctx, i, x + slot / 2, m.barY + m.barH / 2, m.s * TOOLS[i].icon, color, tool)
+    drawParts(ctx, i, x + slot / 2, m.barY + m.barH / 2, m.s * TOOLS[i].icon, color, tool, geo)
     x += slot
   }
 }
@@ -237,6 +246,7 @@ function drawParts(
   size: number,
   color: string,
   tool: PenTool,
+  geo: keyof typeof SHAPE_ICON_PATH,
 ) {
   ctx.save()
   ctx.translate(cx - size / 2, cy - size / 2)
@@ -244,10 +254,11 @@ function drawParts(
   ctx.lineWidth = 2
   ctx.strokeStyle = color
   ctx.fillStyle = color
-  if (index === 8 && (tool === 'arrow' || tool === 'heart' || tool === 'star')) {
+  const shape = tool === 'arrow' || tool === 'heart' || tool === 'star' ? tool : geo
+  if (index === 8 && shape !== 'arrow') {
     ctx.lineCap = 'round'
     ctx.lineJoin = 'round'
-    ctx.stroke(SHAPE_ICON[tool])
+    ctx.stroke(SHAPE_ICON[shape])
     ctx.restore()
     return
   }
