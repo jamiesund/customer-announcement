@@ -1,6 +1,6 @@
 /** tldraw's toolbar, traced from the SDK icons (30×30 viewBox, 2px stroke). */
 
-export type PenTool = 'select' | 'pen' | 'arrow' | 'heart' | 'star'
+export type PenTool = 'select' | 'pen' | 'text' | 'arrow' | 'heart' | 'star'
 
 export interface ToolbarBox {
   top: number
@@ -166,7 +166,7 @@ export function drawTldrawToolbar(
   geo: keyof typeof SHAPE_ICON_PATH = 'arrow',
 ) {
   const m = metrics(W, H)
-  const active = tool === 'select' ? 0 : tool === 'pen' ? 2 : 8
+  const active = tool === 'select' ? 0 : tool === 'pen' ? 2 : tool === 'text' ? 5 : 8
 
   if (actionsAlpha > 0.01) {
     ctx.save()
@@ -216,7 +216,7 @@ interface Metrics {
 function metrics(W: number, H: number): Metrics {
   const minSide = Math.min(W, H)
   const designW = PAD * 2 + SLOT * 9 + MORE_SLOT
-  let barH = minSide * 0.092
+  let barH = minSide * 0.092 * 0.75
   let s = barH / BAR_H
   const margin = minSide * 0.014
   if (designW * s > W - margin * 2) {

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ColorPalette, Field, Section, Segmented, ShapeIcon, Slider } from '../components/controls'
+import { ColorPalette, DirectionIcon, Field, Section, Segmented, ShapeIcon, Slider } from '../components/controls'
 import { TldrawLogo } from '../components/TldrawLogo'
 import { ExportDialog } from '../components/ExportDialog'
 import { Stage } from '../components/Stage'
@@ -8,16 +8,20 @@ import { hexToRgb } from '../lib/color'
 import { getLogo, getProject, putLogo, updateProject } from '../lib/db'
 import { canExportVideo, renderThumbnail } from '../lib/export'
 import { ACCEPTED_TYPES, isAcceptedFile, logoPalettes, NEUTRAL_PALETTES, lowContrastShare, prepareLogo, type PreparedLogo } from '../lib/logo'
+import { penFontFamily } from '../lib/penFonts'
 import { loadSampleLogo, SAMPLE_LOGOS } from '../lib/samples'
 import {
   ARROW_COUNT_MAX,
   ARROW_COUNT_MIN,
   FORMATS,
   arrowCountOf,
+  captionFontOf,
   getFormat,
   shapeColorOf,
   shapeOf,
   introWhenOf,
+  rollWallSeed,
+  wallMotionOf,
   isPenPreset,
   PEN_CAPTION_LIMIT,
   PEN_CAPTIONS,
@@ -47,6 +51,7 @@ export function Editor() {
   const [dragOver, setDragOver] = useState(false)
   const [replacing, setReplacing] = useState(false)
   const [sizesOpen, setSizesOpen] = useState(false)
+  const [arrange, setArrange] = useState(0)
   // Which export size the stage is showing. Preview-only — not part of the saved project.
   const [previewId, setPreviewId] = useState<string | null>(null)
   const customInputRef = useRef<HTMLInputElement>(null)
@@ -296,6 +301,36 @@ export function Editor() {
               ]}
               onChange={(style) => update('style', style)}
             />
+            {settings.style === 'wall' && (
+              <>
+                <button
+                  type="button"
+                  className="button shuffle"
+                  onClick={() => {
+                    const current = settings.wallSeed
+                    let next = rollWallSeed()
+                    if (next === current) next = current === 1 ? 2 : current - 1
+                    update('wallSeed', next)
+                  }}
+                >
+                  Shuffle
+                  <ShuffleIcon />
+                </button>
+                <Field label="Direction">
+                  <Segmented
+                    label="Direction"
+                    tooltips
+                    value={wallMotionOf(settings.wallMotion)}
+                    options={[
+                      { value: 'centre', label: 'Centre', icon: <DirectionIcon direction="centre" /> },
+                      { value: 'diagonal', label: 'Diagonal', icon: <DirectionIcon direction="diagonal" /> },
+                      { value: 'horizontal', label: 'Horizontal', icon: <DirectionIcon direction="horizontal" /> },
+                    ]}
+                    onChange={(wallMotion) => update('wallMotion', wallMotion)}
+                  />
+                </Field>
+              </>
+            )}
             {settings.style === 'arrows' && (
               <>
                 <Segmented
@@ -324,18 +359,20 @@ export function Editor() {
                     step={1}
                     value={arrowCountOf(settings.arrowCount)}
                     onChange={(arrowCount) => update('arrowCount', arrowCount)}
-                    format={(value) => String(value)}
                     label="Number of shapes"
-                    labels={[String(ARROW_COUNT_MIN), String(ARROW_COUNT_MAX)]}
                   />
                 </Field>
+                <button type="button" className="button shuffle" onClick={() => setArrange((n) => n + 1)}>
+                  Shuffle
+                  <ShuffleIcon />
+                </button>
               </>
             )}
           </Section>
 
           {(settings.style === 'pen' || settings.style === 'wall') && <Section title="Intro">
-              {settings.style === 'wall' && (
-                <Field label="Timing">
+              {settings.style === 'pen' && (
+                <Field label="Appear">
                   <Segmented
                     label="When the intro is shown"
                     value={introWhenOf(settings.introWhen)}
@@ -344,6 +381,27 @@ export function Editor() {
                       { value: 'after', label: 'After' },
                     ]}
                     onChange={(introWhen) => update('introWhen', introWhen)}
+                  />
+                </Field>
+              )}
+              {settings.style === 'pen' && (
+                <Field label="Font">
+                  <Segmented
+                    label="Font"
+                    value={captionFontOf(settings.captionFont)}
+                    options={(
+                      [
+                        ['draw', 'Draw'],
+                        ['sans', 'Sans'],
+                        ['serif', 'Serif'],
+                        ['mono', 'Mono'],
+                      ] as const
+                    ).map(([value, label]) => ({
+                      value,
+                      label,
+                      style: { fontFamily: penFontFamily(value), fontWeight: 400 },
+                    }))}
+                    onChange={(captionFont) => update('captionFont', captionFont)}
                   />
                 </Field>
               )}
@@ -469,7 +527,7 @@ export function Editor() {
         </aside>
 
         <main className="editor-main">
-          <Stage settings={settings} logo={logo} format={previewFormat} onDropFile={handleFile}>
+          <Stage settings={settings} logo={logo} format={previewFormat} arrange={arrange} onDropFile={handleFile}>
             <div className="format-switcher">
               <div className="format-tabs" role="tablist">
                 {previewFormats.length === 0 ? (
@@ -504,6 +562,28 @@ export function Editor() {
         />
       )}
     </div>
+  )
+}
+
+function ShuffleIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden>
+      <path
+        d="M2.75 18.1875H3.97748C4.50771 18.1875 5.01623 17.977 5.39127 17.6021L15.6643 7.33536C16.0393 6.96055 16.5478 6.75 17.0781 6.75H20.5M2.75 5.75H3.92157C4.45201 5.75 4.96071 5.96071 5.33579 6.33579L8.5 9.5M20.5 17.1562H16.9496C16.4132 17.1562 15.8993 16.9408 15.5233 16.5583L13.5 14.5M18.25 3.75L21.25 6.75L18.25 9.75M18.1667 14.0625L21.25 17.1562L18.1667 20.25"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
+function ChevronIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden>
+      <path d="M3 9l4-4 4 4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
   )
 }
 
@@ -546,14 +626,6 @@ function SelectedFormatRow({ format, label = format.label, detail }: { format: F
   )
 }
 
-function ChevronIcon() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden>
-      <path d="M3 9l4-4 4 4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  )
-}
-
 function FormatOption({ format, checked, onChange }: { format: Format; checked: boolean; onChange: () => void }) {
   return (
     <label className={`format ${checked ? 'checked' : ''}`}>
@@ -563,7 +635,7 @@ function FormatOption({ format, checked, onChange }: { format: Format; checked: 
           {format.label} <span className="muted">{format.ratio}</span>
         </span>
         <span className="format-use">
-          {format.width}×{format.height} · {format.use}
+          {format.width}×{format.height}
         </span>
       </span>
       <input type="checkbox" checked={checked} onChange={onChange} />

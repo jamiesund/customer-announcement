@@ -1,5 +1,6 @@
 import { renderArrowFrame, rollArrowSeed, whenBadgeReady } from './arrowFrame'
 import type { PreparedLogo } from './logo'
+import { whenPenFontsReady } from './penFonts'
 import { renderPenFrame } from './penFrame'
 import { LOOP_SECONDS, type AnimationStyle, type Settings } from './types'
 import { renderWallFrame, whenWallReady } from './wallFrame'
@@ -35,10 +36,10 @@ export { rollArrowSeed }
 export function heroPhase(style: AnimationStyle): number {
   if (style === 'arrows') return 0.5
   if (style === 'wall') return 5.5 / LOOP_SECONDS
-  return 0.96
+  return 0.86
 }
 
 /** Loads artwork the effects draw, so export does not start before it. */
 export function prepareRender(): Promise<void> {
-  return Promise.all([whenBadgeReady(), whenWallReady()]).then(() => undefined)
+  return Promise.all([whenBadgeReady(), whenWallReady(), whenPenFontsReady()]).then(() => undefined)
 }

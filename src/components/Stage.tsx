@@ -13,12 +13,15 @@ export function Stage({
   settings,
   logo,
   format,
+  arrange = 0,
   onDropFile,
   children,
 }: {
   settings: Settings
   logo: PreparedLogo | null
   format: Format
+  /** Bump to pick a new Shapes arrangement immediately. */
+  arrange?: number
   onDropFile: (file: File) => void
   children?: ReactNode
 }) {
@@ -41,7 +44,7 @@ export function Stage({
 
   useEffect(() => {
     if (settings.style === 'arrows') live.current.seed = rollArrowSeed()
-  }, [settings.style])
+  }, [settings.style, arrange])
 
   useLayoutEffect(() => {
     const el = wrapRef.current!
@@ -178,7 +181,7 @@ export function Stage({
         <div className="stage-toolbar">
           {children}
           <div className="stage-caption">
-            {format.label} · {format.width}×{format.height} · {format.use}
+            {format.label} · {format.width}×{format.height}
           </div>
         </div>
         <div

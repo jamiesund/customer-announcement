@@ -1,6 +1,6 @@
 import { prepareLogo, type PreparedLogo } from './logo'
 import { drawTldrawToolbar } from './penToolbar'
-import { introWhenOf, LOOP_SECONDS, PEN_CAPTION_LIMIT, wallSeedOf, type IntroWhen, type Settings } from './types'
+import { LOOP_SECONDS, PEN_CAPTION_LIMIT, wallMotionOf, wallSeedOf, type IntroWhen, type Settings, type WallMotion } from './types'
 
 const CANVAS = '#F9FAFB'
 const CARD = '#FFFFFF'
@@ -15,6 +15,24 @@ const FRAME_H = 1 / 3.2
 const GAP = 1 / 11
 /** 5×5 wall: the centre frame plus 24 logos, one each. */
 const GRID = 2
+/** Share of the frames above and below that stays on screen in Horizontal. */
+const ROW_NEIGHBOR = 0.42
+/**
+ * Five columns by five rows is 24 logos plus one blank card, one logo each.
+ * The camera travels that one block per loop. A second block would bring a
+ * second empty card, and there is no 25th logo to fill it without a repeat.
+ */
+const ROW_PATTERN = 5
+const ROW_SPAN = ROW_PATTERN
+/** Cruise before the strip eases to a stop on the blank card. */
+const ROW_APPROACH = 1.25
+/** How long the arrival and departure eases take. */
+const ROW_EASE = 0.6
+/**
+ * Fully stopped and zoomed in on the blank card. The logo is drawn in during
+ * the first part; the finished logo then sits for about two and a half seconds.
+ */
+const ROW_HOLD = 3.7
 /** Wall marks share this fraction of a frame's area, then get clamped. */
 const LOGO_AREA = 0.12
 
@@ -26,7 +44,18 @@ const T_DROP = 3.55
 const T_SETTLED = 3.8
 const T_CURSOR = 4.25
 const T_ZOOM_OUT = 6.8
-const T_LOGO_GONE = 7.4
+/**
+ * The customer logo and label stay solid until the pull-back is about 90%
+ * done, then fade out and are gone before the last frame so t = 8 matches t = 0.
+ */
+const T_DEPART = 7.75
+const T_LOGO_GONE = 7.96
+/** Cells on a side of the repeating diagonal tile. Only the travel diagonal is blank. */
+const DIAG_SPAN = 5
+/** Short cruise so the loop joins with the empty card already in view, still moving up-right. */
+const DIAG_APPROACH = 0.35
+const DIAG_EASE = 0.5
+const DIAG_HOLD = 3.2
 
 /** Browser move cursor. The white shape is the built-in edge, then the black arrows. */
 const MOVE_CURSOR_EDGE = new Path2D(
@@ -129,17 +158,17 @@ async function loadMark(url: string): Promise<Mark | null> {
 void loadMarks()
 
 /**
- * Logo wall. The camera opens on the wall, zooms in to the empty centre
- * card, then a cursor drops the customer's logo onto it and pulls back out.
+ * Logo wall. Centre opens on the grid and zooms into the empty middle card.
+ * Diagonal keeps travelling from the bottom-left toward the top-right through
+ * a repeating tile, eases to a stop on the blank card, and zooms in. The logo
+ * stays on that card. The view then continues, so the loop joins on the next
+ * empty card already moving the same way. Horizontal does the same along a row,
+ * with the opening coming back in from the right. The intro sits on the empty card.
  *
- *   0.00–0.45  hold on the wall, centre frame empty
- *   0.45–1.72  zoom in to the empty centre card
- *   2.00–2.73  intro types on after the zoom, when timing is Before
- *   2.85–3.55  cursor carries the logo in (After brings this forward to 1.72)
- *   3.55–3.80  drop, then the pointer leaves
- *   3.80–6.80  hold on the new logo
- *   6.80–7.40  zoom out begins and the new logo fades out
- *   7.40–8.00  zoom out to the empty wall, arriving at rest
+ *   0.00–0.45  Centre holds the wide wall. Diagonal and Horizontal are already moving
+ *   0.45–1.72  Centre eases onto the empty card
+ *   1.94–3.34  Centre: the logo is dragged in slowly
+ *   6.80–8.00  Centre zooms back out; the logo fades once the wall is nearly wide
  *
  * Frames are 16:9, and square on the 1:1 export so the 5×5 fills that frame.
  * The wide shot is one 5×5 grid: 24 wall logos and the
@@ -156,8 +185,9 @@ export function renderWallFrame(
 ) {
   const p = ((phase % 1) + 1) % 1
   const t = p * LOOP_SECONDS
+  const motion = wallMotionOf(settings.wallMotion)
   const box = frameBox(W, H)
-  const zoom = zoomAt(t, box.zoomIn, box.zoomOut)
+  const camera = cameraAt(t, box, motion, W, H)
 
   ctx.save()
   ctx.fillStyle = CANVAS
@@ -166,25 +196,43 @@ export function renderWallFrame(
 
   ctx.save()
   ctx.translate(W / 2, H / 2)
-  ctx.scale(zoom, zoom)
+  ctx.scale(camera.zoom, camera.zoom)
+  ctx.translate(-camera.panX, -camera.panY)
 
-  const when = introWhenOf(settings.introWhen)
-  const beats = beatsFor(when)
+  const beats =
+    motion === 'centre'
+      ? centreBeats()
+      : motion === 'diagonal'
+        ? holdBeats(DIAG_APPROACH, DIAG_EASE)
+        : motion === 'horizontal'
+          ? holdBeats()
+          : beatsFor('before')
   const carried = logo && logo.width > 0 && logo.height > 0 ? fitCustomer(logo, settings.logoScale, box) : null
-  const travel = carried && carried.w > 0 ? flightPath(W, zoom, box.frameH, carried.w) : null
-  const at = travel ? (t >= beats.enter && t < beats.drop ? quad(travel.start, travel.ctrl, travel.end, flightU(t, beats)) : travel.end) : null
-  drawCards(ctx, W, H, box, zoom, at && carried ? frameIsTargeted(t, at, carried, box, beats) : false)
-  drawWallMarks(ctx, box, wallMarkOpacity(t), wallSeedOf(settings.wallSeed))
-  drawCustomerLabel(ctx, W, box, settings.captionText, t, zoom, when, beats)
+  const travel =
+    carried && carried.w > 0
+      ? flightPath(W, camera.zoom, box.frameH, carried.w, motion === 'horizontal' ? camera.panX : 0)
+      : null
+  const at = travel ? logoPoint(t, travel, beats) : null
+  const targeted = at && carried ? frameIsTargeted(t, at, carried, box, beats) : false
+  if (motion === 'horizontal') {
+    drawHorizontalStrip(ctx, W, box, camera, wallSeedOf(settings.wallSeed), targeted, settings.captionText)
+  } else if (motion === 'diagonal') {
+    drawDiagonalField(ctx, W, H, box, camera, wallSeedOf(settings.wallSeed), targeted, settings.captionText)
+  } else {
+    drawCards(ctx, W, H, box, camera.zoom, targeted)
+    drawWallMarks(ctx, box, wallMarkOpacity(t, motion), wallSeedOf(settings.wallSeed))
+    drawCustomerLabel(ctx, W, box, settings.captionText)
+  }
 
   ctx.restore()
 
   drawTldrawToolbar(ctx, W, H, 'select', 0, 'rectangle')
 
-  if (logo && carried && travel && at && carried.w > 0) {
-    const opacity = customerOpacity(t, beats)
-    if (opacity > 0.001) drawCustomer(ctx, logo, at, carried, W, H, zoom, t, opacity, beats)
-    if (t >= beats.enter && t < beats.cursor) drawCarriedCursor(ctx, W, H, zoom, travel, t, beats)
+  if (logo && carried && travel && carried.w > 0) {
+    const opacity = customerOpacity(t, beats, motion)
+    if (at && opacity > 0.001) drawCustomer(ctx, logo, at, carried, W, H, camera, t, opacity, beats)
+    const pointer = cursorPoint(t, travel, beats, W, H, camera.zoom, motion === 'horizontal' ? camera.panX : 0)
+    if (pointer) drawCursor(ctx, W, H, camera, pointer)
   }
 
   ctx.restore()
@@ -247,11 +295,127 @@ function zoomAt(t: number, zoomIn: number, zoomOut: number): number {
   return lerp(zoomIn, zoomOut, back)
 }
 
+interface Camera {
+  zoom: number
+  panX: number
+  panY: number
+}
+
+/**
+ * Centre zooms into the grid. Diagonal travels toward the top-right and
+ * Horizontal travels right. Both stop and zoom in on the blank card, then
+ * continue, so the loop is still moving when it joins.
+ */
+function cameraAt(t: number, box: FrameBox, motion: WallMotion, W: number, H: number): Camera {
+  if (motion === 'centre') return { zoom: zoomAt(t, box.zoomIn, box.zoomOut), panX: 0, panY: 0 }
+  const track = motion === 'diagonal' ? rowTrack(t, DIAG_APPROACH, DIAG_EASE, DIAG_HOLD) : rowTrack(t)
+  if (motion === 'horizontal') {
+    return {
+      zoom: lerp(rowZoom(box, W, H), box.zoomIn, track.focus),
+      panX: track.shift * ROW_SPAN * box.pitchX,
+      panY: 0,
+    }
+  }
+  return {
+    zoom: lerp(diagZoom(box, W, H), box.zoomIn, track.focus),
+    panX: track.shift * DIAG_SPAN * box.pitchX,
+    panY: -track.shift * DIAG_SPAN * box.pitchY,
+  }
+}
+
+/**
+ * Tightest Horizontal zoom. The frames above and below still occupy the view,
+ * and the blank card still fits across the width.
+ */
+function rowLandedZoom(box: FrameBox, W: number, H: number): number {
+  const neighbor = box.pitchY - box.frameH / 2 + ROW_NEIGHBOR * box.frameH
+  const fitHeight = H / (2 * neighbor)
+  const fitWidth = (0.92 * W) / box.frameW
+  const fitLabel = H / (2 * (box.frameH / 2 + box.gapY * 0.45))
+  return Math.min(fitHeight, fitWidth, fitLabel)
+}
+
+/** Wide enough to read the row and keep the frames above and below in view. */
+function rowZoom(box: FrameBox, W: number, H: number): number {
+  return Math.min(rowLandedZoom(box, W, H), W / (box.pitchX * 2.5))
+}
+
+/**
+ * Fraction of the strip travelled. `shift` is 0 while the blank card is held
+ * in the centre. `focus` is 0 on the wide row and 1 on the close-up.
+ * Speed matches at both ends of the loop.
+ */
+function rowTrack(
+  t: number,
+  pre = ROW_APPROACH,
+  ease = ROW_EASE,
+  hold = ROW_HOLD,
+): { shift: number; focus: number } {
+  const speed = 1 / (LOOP_SECONDS - hold - ease)
+  const t1 = pre
+  const t2 = t1 + ease
+  const t3 = t2 + hold
+  const t4 = t3 + ease
+  const held = speed * (pre + ease / 2)
+
+  if (t <= t1) return { shift: speed * t - held, focus: 0 }
+  if (t <= t2) {
+    const span = (t - t1) / ease
+    const covered = speed * ease * (span - (span * span) / 2)
+    return { shift: speed * pre + covered - held, focus: easeInOutSine(span) }
+  }
+  if (t <= t3) return { shift: 0, focus: 1 }
+  if (t <= t4) {
+    const span = (t - t3) / ease
+    const covered = speed * ease * ((span * span) / 2)
+    return { shift: covered, focus: 1 - easeInOutSine(span) }
+  }
+  return { shift: speed * (ease / 2 + (t - t4)) , focus: 0 }
+}
+
+/** Drop once the blank card has stopped. The logo then stays on the card. */
+function holdBeats(approach = ROW_APPROACH, ease = ROW_EASE): Beats {
+  const enter = approach + ease + 0.14
+  return {
+    enter,
+    drop: enter + (T_DROP - T_ENTER),
+    settled: enter + (T_SETTLED - T_ENTER),
+    cursor: enter + (T_CURSOR - T_ENTER),
+  }
+}
+
+/** Wide enough to show a cluster of frames while the diagonal is moving. */
+function diagZoom(box: FrameBox, W: number, H: number): number {
+  const fit = Math.min(W / (box.pitchX * 2.35), H / (box.pitchY * 2.15))
+  const tightest = box.zoomIn * 0.92
+  const widest = box.zoomOut * 1.12
+  return Math.min(tightest, Math.max(fit, widest))
+}
+
+function logoPoint(t: number, travel: { start: Pt; ctrl: Pt; end: Pt }, beats: Beats): Pt | null {
+  if (t >= beats.enter && t < beats.drop) return quad(travel.start, travel.ctrl, travel.end, flightU(t, beats))
+  if (t < beats.enter) return null
+  return travel.end
+}
+
 interface Beats {
   enter: number
   drop: number
   settled: number
   cursor: number
+}
+
+/** Centre starts the drag soon after the zoom lands, and takes longer to set the logo down. */
+function centreBeats(): Beats {
+  const enter = T_CLOSE + 0.22
+  const flight = 1.4
+  const settle = 0.32
+  return {
+    enter,
+    drop: enter + flight,
+    settled: enter + flight + settle,
+    cursor: enter + flight + settle + 0.48,
+  }
 }
 
 /** After skips the blank hold, so the logo enters as the close-up lands. */
@@ -268,21 +432,38 @@ function beatsFor(when: IntroWhen): Beats {
   return { enter: T_ENTER, drop: T_DROP, settled: T_SETTLED, cursor: T_CURSOR }
 }
 
-function customerOpacity(t: number, beats: Beats): number {
-  if (t < beats.enter || t >= T_LOGO_GONE) return 0
-  if (t < T_ZOOM_OUT) return 1
-  return 1 - easeInOutCubic((t - T_ZOOM_OUT) / (T_LOGO_GONE - T_ZOOM_OUT))
+/**
+ * Fades in across the drag and is solid the moment it lands. The rise is
+ * delayed so the logo is still light while it is coming into frame.
+ * Centre fades out again on the way back.
+ */
+function customerOpacity(t: number, beats: Beats, motion: WallMotion): number {
+  if (t < beats.enter) return 0
+  if (t < beats.drop) {
+    const span = (t - beats.enter) / (beats.drop - beats.enter)
+    const delayed = clamp01((span - 0.4) / 0.6)
+    return delayed * delayed
+  }
+  if (motion === 'diagonal' || motion === 'horizontal') return 1
+  return departOpacity(t)
+}
+
+/** Full strength through most of the zoom-out, then gone on the wide wall. */
+function departOpacity(t: number): number {
+  if (t >= T_LOGO_GONE) return 0
+  if (t <= T_DEPART) return 1
+  return 1 - easeInOutCubic((t - T_DEPART) / (T_LOGO_GONE - T_DEPART))
 }
 
 function flightU(t: number, beats: Beats): number {
   return easeInOutCubic((t - beats.enter) / (beats.drop - beats.enter))
 }
 
-function flightPath(W: number, zoom: number, frameH: number, logoW: number) {
+function flightPath(W: number, zoom: number, frameH: number, logoW: number, panX = 0) {
   const carriedW = logoW * 1.04
-  const start = { x: W / (2 * zoom) + carriedW / 2, y: frameH * 0.12 }
+  const start = { x: panX + W / (2 * zoom) + carriedW / 2, y: frameH * 0.12 }
   const end = { x: 0, y: 0 }
-  const ctrl = { x: start.x * 0.46, y: -frameH * 0.28 }
+  const ctrl = { x: panX + (start.x - panX) * 0.46, y: -frameH * 0.28 }
   return { start, ctrl, end }
 }
 
@@ -313,9 +494,15 @@ function drawCards(
 }
 
 /** The empty centre frame turns blue while the carried logo is over it, until the drop. */
-function frameIsTargeted(t: number, at: Pt, fitted: { w: number; h: number }, box: FrameBox, beats: Beats): boolean {
+function frameIsTargeted(
+  t: number,
+  at: Pt,
+  fitted: { w: number; h: number },
+  box: FrameBox,
+  beats: Beats,
+): boolean {
   if (t < beats.enter || t >= beats.drop) return false
-  const scale = carryScale(t, beats)
+  const scale = poseScale(t, beats)
   const w = fitted.w * scale
   const h = fitted.h * scale
   const left = at.x - w / 2
@@ -331,7 +518,8 @@ function frameIsTargeted(t: number, at: Pt, fitted: { w: number; h: number }, bo
  * the start of the zoom-in, while the wall is still in frame. The customer
  * logo is drawn separately and stays solid.
  */
-function wallMarkOpacity(t: number): number {
+function wallMarkOpacity(t: number, motion: WallMotion): number {
+  if (motion === 'horizontal' || motion === 'diagonal') return 1
   const downEnd = T_ZOOM_IN + 0.7
   const upStart = T_ZOOM_OUT + 0.2
   if (t <= T_ZOOM_IN) return 1
@@ -340,6 +528,195 @@ function wallMarkOpacity(t: number): number {
   const up = easeInOutCubic((t - upStart) / (8 - upStart))
   if (up > 0.999) return 1
   return lerp(0.5, 1, up)
+}
+
+/** Repeating strip. The camera moves one period per loop, so the join is the same picture still moving right. */
+function drawHorizontalStrip(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  box: FrameBox,
+  camera: Camera,
+  seed: number,
+  targeted: boolean,
+  caption: string,
+) {
+  const loaded = marks
+  const placed = loaded && loaded.length > 0 ? shuffledMarks(loaded, seed) : []
+  const half = W / (2 * camera.zoom) + box.pitchX
+  const col0 = Math.floor((camera.panX - half) / box.pitchX) - 1
+  const col1 = Math.ceil((camera.panX + half) / box.pitchX) + 1
+  const border = Math.max(W / 640, 1 / camera.zoom)
+
+  ctx.fillStyle = CARD
+  ctx.strokeStyle = BORDER
+  ctx.lineWidth = border
+  for (let row = -GRID; row <= GRID; row++) {
+    for (let col = col0; col <= col1; col++) {
+      const { x, y } = frameOrigin(col, row, box)
+      ctx.fillRect(x, y, box.frameW, box.frameH)
+      ctx.strokeRect(x, y, box.frameW, box.frameH)
+    }
+  }
+
+  if (placed.length > 0) {
+    for (let row = -GRID; row <= GRID; row++) {
+      for (let col = col0; col <= col1; col++) {
+        const wrapped = mod(col, ROW_PATTERN)
+        if (wrapped === 0 && row === 0) continue
+        const index = rowMarkIndex(wrapped, row)
+        const mark = placed[index]
+        if (!mark || index >= placed.length) continue
+        const fitted = fitByArea(mark.width, mark.height, box, LOGO_AREA)
+        if (fitted.w <= 0) continue
+        const { x, y } = frameOrigin(col, row, box)
+        ctx.drawImage(mark.image, x + (box.frameW - fitted.w) / 2, y + (box.frameH - fitted.h) / 2, fitted.w, fitted.h)
+      }
+    }
+  }
+
+  for (let col = col0; col <= col1; col++) {
+    if (mod(col, ROW_PATTERN) !== 0) continue
+    drawCustomerLabel(ctx, W, box, caption, col)
+  }
+
+  if (!targeted) return
+  const { x, y } = frameOrigin(0, 0, box)
+  ctx.strokeStyle = SELECT_BORDER
+  ctx.lineWidth = Math.max(border, 2.25 / camera.zoom)
+  ctx.strokeRect(x, y, box.frameW, box.frameH)
+}
+
+/** The empty card sits on the travel diagonal. Other tile corners get a logo. */
+function pathBlank(col: number, row: number): boolean {
+  return mod(col, DIAG_SPAN) === 0 && row === -col
+}
+
+/** Share of the logo rectangle that sits inside the frame. A thin sliver still looks like an empty card. */
+function logoShown(
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  camera: Camera,
+  W: number,
+  H: number,
+): number {
+  const left = camera.panX - W / (2 * camera.zoom)
+  const right = camera.panX + W / (2 * camera.zoom)
+  const top = camera.panY - H / (2 * camera.zoom)
+  const bottom = camera.panY + H / (2 * camera.zoom)
+  const overlapW = Math.min(x + w, right) - Math.max(x, left)
+  const overlapH = Math.min(y + h, bottom) - Math.max(y, top)
+  if (overlapW <= 0 || overlapH <= 0 || w <= 0 || h <= 0) return 0
+  return (overlapW * overlapH) / (w * h)
+}
+
+/** Repeating tile. The camera moves one diagonal period per loop, so the join is the next empty card still moving up-right. */
+function drawDiagonalField(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  H: number,
+  box: FrameBox,
+  camera: Camera,
+  seed: number,
+  targeted: boolean,
+  caption: string,
+) {
+  const loaded = marks
+  const placed = loaded && loaded.length > 0 ? shuffledMarks(loaded, seed) : []
+  const halfW = W / (2 * camera.zoom) + box.pitchX
+  const halfH = H / (2 * camera.zoom) + box.pitchY
+  const col0 = Math.floor((camera.panX - halfW) / box.pitchX) - 1
+  const col1 = Math.ceil((camera.panX + halfW) / box.pitchX) + 1
+  const row0 = Math.floor((camera.panY - halfH) / box.pitchY) - 1
+  const row1 = Math.ceil((camera.panY + halfH) / box.pitchY) + 1
+  const border = Math.max(Math.min(W, H) / 640, 1 / camera.zoom)
+
+  ctx.fillStyle = CARD
+  ctx.strokeStyle = BORDER
+  ctx.lineWidth = border
+  for (let row = row0; row <= row1; row++) {
+    for (let col = col0; col <= col1; col++) {
+      const blank = pathBlank(col, row)
+      const { x, y } = frameOrigin(col, row, box)
+      // A card with its logo off-screen reads as a second empty board. Draw it
+      // only when the logo itself is in frame. The landing card is the exception.
+      let fitted: { w: number; h: number } | null = null
+      let mark: Mark | null = null
+      if (!blank && placed.length > 0) {
+        const wrappedCol = mod(col, DIAG_SPAN)
+        const wrappedRow = mod(row, DIAG_SPAN)
+        const index =
+          wrappedCol === 0 && wrappedRow === 0 ? 0 : diagMarkIndex(wrappedCol, wrappedRow)
+        const candidate = placed[index]
+        if (candidate && index < placed.length) {
+          const next = fitByArea(candidate.width, candidate.height, box, LOGO_AREA)
+          if (next.w > 0) {
+            mark = candidate
+            fitted = next
+          }
+        }
+      }
+      const logoVisible =
+        fitted !== null &&
+        logoShown(
+          x + (box.frameW - fitted.w) / 2,
+          y + (box.frameH - fitted.h) / 2,
+          fitted.w,
+          fitted.h,
+          camera,
+          W,
+          H,
+        ) > 0.45
+      if (!blank && !logoVisible) continue
+      ctx.fillRect(x, y, box.frameW, box.frameH)
+      ctx.strokeRect(x, y, box.frameW, box.frameH)
+      if (mark && fitted) {
+        ctx.drawImage(mark.image, x + (box.frameW - fitted.w) / 2, y + (box.frameH - fitted.h) / 2, fitted.w, fitted.h)
+      }
+    }
+  }
+
+  for (let row = row0; row <= row1; row++) {
+    for (let col = col0; col <= col1; col++) {
+      if (!pathBlank(col, row)) continue
+      drawCustomerLabel(ctx, W, box, caption, col, row)
+    }
+  }
+
+  if (!targeted) return
+  const { x, y } = frameOrigin(0, 0, box)
+  ctx.strokeStyle = SELECT_BORDER
+  ctx.lineWidth = Math.max(border, 2.25 / camera.zoom)
+  ctx.strokeRect(x, y, box.frameW, box.frameH)
+}
+
+function diagMarkIndex(col: number, row: number): number {
+  let index = 0
+  for (let r = 0; r < DIAG_SPAN; r++) {
+    for (let c = 0; c < DIAG_SPAN; c++) {
+      if (c === 0 && r === 0) continue
+      if (c === col && r === row) return index
+      index++
+    }
+  }
+  return 0
+}
+
+function mod(value: number, span: number): number {
+  return ((value % span) + span) % span
+}
+
+function rowMarkIndex(col: number, row: number): number {
+  let index = 0
+  for (let r = -GRID; r <= GRID; r++) {
+    for (let c = 0; c < ROW_PATTERN; c++) {
+      if (c === 0 && r === 0) continue
+      if (c === col && r === row) return index
+      index++
+    }
+  }
+  return 0
 }
 
 function drawWallMarks(ctx: CanvasRenderingContext2D, box: FrameBox, opacity: number, seed: number) {
@@ -362,26 +739,13 @@ function drawWallMarks(ctx: CanvasRenderingContext2D, box: FrameBox, opacity: nu
   ctx.restore()
 }
 
-/** Only the customer's frame is labelled. The line types on before or after the logo lands. */
-function drawCustomerLabel(
-  ctx: CanvasRenderingContext2D,
-  W: number,
-  box: FrameBox,
-  caption: string,
-  t: number,
-  zoom: number,
-  when: IntroWhen,
-  beats: Beats,
-) {
+/** The intro belongs to the empty centre card, so it only shows when that card is in view. */
+function drawCustomerLabel(ctx: CanvasRenderingContext2D, W: number, box: FrameBox, caption: string, col = 0, row = 0) {
   const text = caption.trim().slice(0, PEN_CAPTION_LIMIT)
-  const timing = typeWindow(when, beats)
-  const shown = typedCaption(text, t, timing)
-  const opacity = labelOpacity(t)
-  if (!shown || opacity < 0.001) return
-  const { x, y } = frameOrigin(0, 0, box)
+  if (!text) return
+  const { x, y } = frameOrigin(col, row, box)
   let size = Math.min(box.gapY * 0.21, box.frameH * 0.08)
   ctx.save()
-  ctx.globalAlpha = opacity
   ctx.fillStyle = LABEL
   ctx.textAlign = 'left'
   ctx.textBaseline = 'bottom'
@@ -391,43 +755,11 @@ function drawCustomerLabel(
     size *= box.frameW / fullWidth
     ctx.font = `500 ${size}px ${UI_FONT}`
   }
-  // On a tall close-up the frame is wider than the screen. Keep the label inside the view.
+  // On a tall close-up the centre frame is wider than the screen. Keep that label inside the view.
   const visibleLeft = -W / (2 * box.zoomIn) + box.gapX * 0.12
-  const left = Math.max(x, visibleLeft)
-  const baseline = y - box.gapY * 0.06
-  ctx.fillText(shown, left, baseline)
-  if (shown.length < text.length && Math.sin(t * Math.PI * 5) > 0) {
-    const caretX = left + ctx.measureText(shown).width + size * 0.08
-    ctx.fillRect(caretX, baseline - size * 0.86, Math.max(1.4 / zoom, size * 0.055), size * 0.86)
-  }
+  const left = col === 0 && row === 0 ? Math.max(x, visibleLeft) : x
+  ctx.fillText(text, left, y - box.gapY * 0.06)
   ctx.restore()
-}
-
-/**
- * Before finishes just as the logo arrives. After starts once the logo has
- * landed and the pointer has left.
- */
-function typeWindow(when: IntroWhen, beats: Beats): { ready: number; done: number; align: 'start' | 'end' } {
-  if (when === 'after') return { ready: beats.cursor, done: 6.35, align: 'start' }
-  return { ready: T_CLOSE + 0.28, done: T_ENTER - 0.12, align: 'start' }
-}
-
-/** Short lines keep a steady pace. Long lines use the whole window. */
-function typedCaption(text: string, t: number, timing: { ready: number; done: number; align: 'start' | 'end' }): string {
-  if (!text || t < timing.ready) return ''
-  if (t >= timing.done) return text
-  const duration = Math.min(timing.done - timing.ready, text.length * 0.06)
-  const start = timing.align === 'end' ? timing.done - duration : timing.ready
-  if (t < start) return ''
-  if (t >= start + duration) return text
-  const count = Math.ceil(((t - start) / duration) * text.length)
-  return text.slice(0, count)
-}
-
-function labelOpacity(t: number): number {
-  if (t >= T_LOGO_GONE) return 0
-  if (t <= T_ZOOM_OUT) return 1
-  return 1 - easeInOutCubic((t - T_ZOOM_OUT) / (T_LOGO_GONE - T_ZOOM_OUT))
 }
 
 function frameOrigin(col: number, row: number, box: FrameBox): Pt {
@@ -463,38 +795,43 @@ function drawCustomer(
   fitted: { w: number; h: number },
   W: number,
   H: number,
-  zoom: number,
+  camera: Camera,
   t: number,
   opacity: number,
   beats: Beats,
 ) {
-  const scale = carryScale(t, beats)
-  const tilt = tiltRadians(t, beats)
-  const screen = worldToScreen(at, W, H, zoom)
+  const scale = poseScale(t, beats)
+  const tilt = poseTilt(t, beats)
+  const screen = worldToScreen(at, W, H, camera)
 
   ctx.save()
   ctx.globalAlpha = opacity
   ctx.translate(screen.x, screen.y)
   ctx.rotate(tilt)
   ctx.scale(scale, scale)
-  const w = fitted.w * zoom
-  const h = fitted.h * zoom
+  const w = fitted.w * camera.zoom
+  const h = fitted.h * camera.zoom
   ctx.drawImage(logo.image, -w / 2, -h / 2, w, h)
   ctx.restore()
 }
 
-function drawCarriedCursor(
-  ctx: CanvasRenderingContext2D,
+function cursorPoint(
+  t: number,
+  travel: { start: Pt; ctrl: Pt; end: Pt },
+  beats: Beats,
   W: number,
   H: number,
   zoom: number,
-  travel: { start: Pt; ctrl: Pt; end: Pt },
-  t: number,
-  beats: Beats,
-) {
+  panX = 0,
+): Pt | null {
+  if (t < beats.enter || t >= beats.cursor) return null
   const held = t <= beats.drop ? quad(travel.start, travel.ctrl, travel.end, flightU(t, beats)) : travel.end
-  const at = t <= beats.drop ? held : drift(travel.end, cursorExit(W, H, zoom), (t - beats.drop) / (beats.cursor - beats.drop))
-  const screen = worldToScreen(at, W, H, zoom)
+  if (t <= beats.drop) return held
+  return drift(travel.end, cursorExit(W, H, zoom, panX), (t - beats.drop) / (beats.cursor - beats.drop))
+}
+
+function drawCursor(ctx: CanvasRenderingContext2D, W: number, H: number, camera: Camera, at: Pt) {
+  const screen = worldToScreen(at, W, H, camera)
   const size = Math.min(W, H) * 0.058
 
   ctx.save()
@@ -508,11 +845,11 @@ function drawCarriedCursor(
   ctx.restore()
 }
 
-function cursorExit(W: number, H: number, zoom: number): Pt {
+function cursorExit(W: number, H: number, zoom: number, panX = 0): Pt {
   const short = Math.min(W, H)
   const size = short * 0.046
   return {
-    x: (W / 2 + size) / zoom,
+    x: panX + (W / 2 + size) / zoom,
     y: (-H / 2 - size * 1.15) / zoom,
   }
 }
@@ -551,8 +888,19 @@ function tiltRadians(t: number, beats: Beats): number {
   return (deg * Math.PI) / 180
 }
 
-function worldToScreen(pt: Pt, W: number, H: number, zoom: number): Pt {
-  return { x: W / 2 + pt.x * zoom, y: H / 2 + pt.y * zoom }
+function poseScale(t: number, beats: Beats): number {
+  return carryScale(t, beats)
+}
+
+function poseTilt(t: number, beats: Beats): number {
+  return tiltRadians(t, beats)
+}
+
+function worldToScreen(pt: Pt, W: number, H: number, camera: Camera): Pt {
+  return {
+    x: W / 2 + (pt.x - camera.panX) * camera.zoom,
+    y: H / 2 + (pt.y - camera.panY) * camera.zoom,
+  }
 }
 
 function quad(a: Pt, b: Pt, c: Pt, t: number): Pt {
