@@ -4,7 +4,7 @@ import { NewProjectDialog } from '../components/NewProjectDialog'
 import { TldrawLogo } from '../components/TldrawLogo'
 import { deleteProject, duplicateProject, getLogo, listProjects } from '../lib/db'
 import { prepareLogo, type PreparedLogo } from '../lib/logo'
-import { renderFrame } from '../lib/render'
+import { renderFrame, rollArrowSeed } from '../lib/render'
 import { getFormat, LOOP_SECONDS, type ProjectRecord } from '../lib/types'
 
 export function Dashboard() {
@@ -160,13 +160,16 @@ function ProjectCard({ project, onChange }: { project: ProjectRecord; onChange: 
       if (!ctx) return
       let last = performance.now()
       let time = LOOP_SECONDS * 0.5
+      let seed = rollArrowSeed()
       const tick = (now: number) => {
         if (cancelled) return
         const dt = Math.min((now - last) / 1000, 0.1)
         last = now
+        const prev = time
         time = (time + dt) % LOOP_SECONDS
+        if (project.settings.style === 'arrows' && time < prev) seed = rollArrowSeed()
         ctx.setTransform(width / 1920, 0, 0, height / 1080, 0, 0)
-        renderFrame(ctx, 1920, 1080, time / LOOP_SECONDS, project.settings, logoRef.current ?? null)
+        renderFrame(ctx, 1920, 1080, time / LOOP_SECONDS, project.settings, logoRef.current ?? null, seed)
         raf = requestAnimationFrame(tick)
       }
       raf = requestAnimationFrame(tick)

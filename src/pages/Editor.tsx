@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { Section } from '../components/controls'
+import { ColorPalette, Field, Section, Segmented, ShapeIcon, Slider } from '../components/controls'
 import { TldrawLogo } from '../components/TldrawLogo'
 import { ExportDialog } from '../components/ExportDialog'
 import { Stage } from '../components/Stage'
@@ -10,8 +10,13 @@ import { canExportVideo, renderThumbnail } from '../lib/export'
 import { ACCEPTED_TYPES, isAcceptedFile, logoPalettes, NEUTRAL_PALETTES, lowContrastShare, prepareLogo, type PreparedLogo } from '../lib/logo'
 import { loadSampleLogo, SAMPLE_LOGOS } from '../lib/samples'
 import {
+  ARROW_COUNT_MAX,
+  ARROW_COUNT_MIN,
   FORMATS,
+  arrowCountOf,
   getFormat,
+  shapeColorOf,
+  shapeOf,
   isPenPreset,
   PEN_CAPTION_LIMIT,
   PEN_CAPTIONS,
@@ -274,7 +279,53 @@ export function Editor() {
             )}
           </Section>
 
-          <Section title="Intro">
+          <Section title="Effect">
+            <Segmented
+              value={settings.style}
+              options={[
+                { value: 'pen', label: 'Pen' },
+                { value: 'arrows', label: 'Shapes' },
+              ]}
+              onChange={(style) => update('style', style)}
+            />
+            {settings.style === 'arrows' && (
+              <>
+                <Segmented
+                  label="Shape"
+                  value={shapeOf(settings.shape)}
+                  options={[
+                    { value: 'arrow', label: 'Arrows', icon: <ShapeIcon shape="arrow" /> },
+                    { value: 'heart', label: 'Hearts', icon: <ShapeIcon shape="heart" /> },
+                    { value: 'star', label: 'Stars', icon: <ShapeIcon shape="star" /> },
+                  ]}
+                  onChange={(shape) => update('shape', shape)}
+                />
+                <Field label="Colour">
+                  <ColorPalette
+                    value={shapeColorOf(shapeOf(settings.shape), settings.shapeColors).id}
+                    onChange={(color) => {
+                      const shape = shapeOf(settings.shape)
+                      update('shapeColors', { ...settings.shapeColors, [shape]: color })
+                    }}
+                  />
+                </Field>
+                <Field label="Amount">
+                  <Slider
+                    min={ARROW_COUNT_MIN}
+                    max={ARROW_COUNT_MAX}
+                    step={1}
+                    value={arrowCountOf(settings.arrowCount)}
+                    onChange={(arrowCount) => update('arrowCount', arrowCount)}
+                    format={(value) => String(value)}
+                    label="Number of shapes"
+                    labels={[String(ARROW_COUNT_MIN), String(ARROW_COUNT_MAX)]}
+                  />
+                </Field>
+              </>
+            )}
+          </Section>
+
+          {settings.style === 'pen' && <Section title="Intro">
               <div className="presets">
                 {PEN_CAPTIONS.map((preset) => (
                   <button
@@ -311,7 +362,7 @@ export function Editor() {
               <span className="field-hint">
                 {Math.min(settings.captionText.length, PEN_CAPTION_LIMIT)}/{PEN_CAPTION_LIMIT}
               </span>
-            </Section>
+            </Section>}
 
           </div>
           <div className="sidebar-footer">

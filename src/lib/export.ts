@@ -1,6 +1,6 @@
 import { ArrayBufferTarget, Muxer } from 'mp4-muxer'
 import type { PreparedLogo } from './logo'
-import { renderFrame } from './render'
+import { heroPhase, prepareRender, renderFrame, rollArrowSeed } from './render'
 import { FPS, FRAME_COUNT, type Format, type Settings } from './types'
 
 export function canExportVideo(): boolean {
@@ -34,6 +34,7 @@ export async function exportVideo(
   onProgress: (fraction: number) => void,
   signal?: AbortSignal,
 ): Promise<Blob> {
+  await prepareRender()
   const { width, height } = format
   const canvas = document.createElement('canvas')
   canvas.width = width
@@ -57,12 +58,13 @@ export async function exportVideo(
   encoder.configure(config)
 
   const frameDuration = 1_000_000 / FPS
+  const arrowSeed = rollArrowSeed()
   try {
     for (let i = 0; i < FRAME_COUNT; i++) {
       if (signal?.aborted) throw new DOMException('Export cancelled', 'AbortError')
       if (encodeError) throw encodeError
 
-      renderFrame(ctx, width, height, i / FRAME_COUNT, settings, logo)
+      renderFrame(ctx, width, height, i / FRAME_COUNT, settings, logo, arrowSeed)
       const frame = new VideoFrame(canvas, { timestamp: Math.round(i * frameDuration), duration: Math.round(frameDuration) })
       encoder.encode(frame, { keyFrame: i % FPS === 0 })
       frame.close()
@@ -92,9 +94,10 @@ export async function renderThumbnail(settings: Settings, logo: PreparedLogo | n
   canvas.width = width
   canvas.height = height
   const ctx = canvas.getContext('2d')!
+  await prepareRender()
   // Render a 1920×1080 composition at a third of the size so it matches the landscape export.
   ctx.scale(width / 1920, height / 1080)
-  renderFrame(ctx, 1920, 1080, 0.96, settings, logo)
+  renderFrame(ctx, 1920, 1080, heroPhase(settings.style), settings, logo)
   return new Promise((resolve) => canvas.toBlob((b) => resolve(b), 'image/jpeg', 0.85))
 }
 
