@@ -17,6 +17,8 @@ export interface PreparedLogo {
   samples: RGB[]
   /** True when the image has no transparent pixels (e.g. a logo on a white box). */
   isOpaque: boolean
+  /** Vertical centre of the visible ink, as a fraction of `height` from the top. */
+  centerY: number
 }
 
 export const ACCEPTED_TYPES = 'image/svg+xml,image/png,.svg,.png'
@@ -103,11 +105,15 @@ export async function prepareLogo(blob: Blob): Promise<PreparedLogo> {
   let maxX = -1
   let maxY = -1
   let opaque = true
+  let weight = 0
+  let weightY = 0
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const a = data[(y * width + x) * 4 + 3]
       if (a < 250) opaque = false
       if (a > 8) {
+        weight += a
+        weightY += a * y
         if (x < minX) minX = x
         if (x > maxX) maxX = x
         if (y < minY) minY = y
@@ -132,6 +138,7 @@ export async function prepareLogo(blob: Blob): Promise<PreparedLogo> {
     brandColors,
     samples,
     isOpaque: opaque,
+    centerY: weight > 0 ? (weightY / weight - minY) / th : 0.5,
   }
 }
 

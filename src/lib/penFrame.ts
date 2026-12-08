@@ -178,8 +178,10 @@ function layout(
   const groupH = textH + gap + logoH
   const groupTop = top + Math.max(0, (availH - groupH) / 2)
   // Wide frames keep the logo in the middle of the canvas, with or without intro text.
-  // Other frames do the same when there is no intro.
-  const logoY = wide || !textH ? (H - logoH) / 2 : groupTop + textH + gap
+  // Other frames do the same when there is no intro. The anchor is the ink's
+  // centre of mass, so a mark with a small shape hanging under it does not sit high.
+  const logoAnchor = logo?.centerY ?? 0.5
+  const logoY = wide || !textH ? H / 2 - logoH * logoAnchor : groupTop + textH + gap
   const textY = wide && textH && logoH ? Math.max(top, logoY - gap - textH) : groupTop
 
   return {
