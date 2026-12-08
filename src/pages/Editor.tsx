@@ -171,7 +171,13 @@ export function Editor() {
   if (!project || !settings) return null
 
   const selectedFormats = FORMATS.filter((f) => settings.formats.includes(f.id))
-  const previewFormat = selectedFormats.find((f) => f.id === previewId) ?? selectedFormats[0] ?? getFormat('square')
+  const hasLandscapePreview = selectedFormats.some((f) => f.id === 'landscape')
+  const previewFormats = selectedFormats.filter((f) => f.id !== 'landscape-hd' || !hasLandscapePreview)
+  const previewFormat =
+    previewFormats.find((f) => f.id === previewId) ??
+    (previewId === 'landscape-hd' ? previewFormats.find((f) => f.id === 'landscape') : undefined) ??
+    previewFormats[0] ??
+    getFormat('square')
 
   const exportSupported = canExportVideo()
 
@@ -395,13 +401,7 @@ export function Editor() {
                 onClick={() => setSizesOpen((open) => !open)}
               >
                 <span className="selected-formats">
-                  {selectedFormats.map((f) => (
-                    <span key={f.id} className="selected-format">
-                      <RatioIcon w={f.width} h={f.height} />
-                      <span className="selected-format-label">{f.label}</span>
-                      <span className="muted">{f.ratio}</span>
-                    </span>
-                  ))}
+                  <SelectedFormatRows formats={selectedFormats} />
                 </span>
               </button>
             )}
@@ -472,10 +472,10 @@ export function Editor() {
           <Stage settings={settings} logo={logo} format={previewFormat} onDropFile={handleFile}>
             <div className="format-switcher">
               <div className="format-tabs" role="tablist">
-                {selectedFormats.length === 0 ? (
+                {previewFormats.length === 0 ? (
                   <span className="muted small">Select an export size to preview it</span>
                 ) : (
-                  selectedFormats.map((f) => (
+                  previewFormats.map((f) => (
                     <button
                       key={f.id}
                       role="tab"
@@ -485,7 +485,6 @@ export function Editor() {
                     >
                       <RatioIcon w={f.width} h={f.height} />
                       {f.ratio}
-                      {f.id === 'landscape-hd' ? ' (small)' : ''}
                     </button>
                   ))
                 )}
@@ -505,6 +504,45 @@ export function Editor() {
         />
       )}
     </div>
+  )
+}
+
+function SelectedFormatRows({ formats }: { formats: Format[] }) {
+  const full = formats.find((f) => f.id === 'landscape')
+  const small = formats.find((f) => f.id === 'landscape-hd')
+  let landscapeShown = false
+
+  return formats.map((f) => {
+    if (f.id !== 'landscape' && f.id !== 'landscape-hd') {
+      return <SelectedFormatRow key={f.id} format={f} />
+    }
+    if (landscapeShown) return null
+    landscapeShown = true
+    if (full && small) {
+      return (
+        <span key="landscape" className="selected-format-group">
+          <SelectedFormatRow format={full} />
+          <span className="selected-format-sub">small</span>
+        </span>
+      )
+    }
+    if (small) {
+      return <SelectedFormatRow key={small.id} format={small} label={getFormat('landscape').label} detail="small" />
+    }
+    return <SelectedFormatRow key={full!.id} format={full!} />
+  })
+}
+
+function SelectedFormatRow({ format, label = format.label, detail }: { format: Format; label?: string; detail?: string }) {
+  return (
+    <span className="selected-format">
+      <RatioIcon w={format.width} h={format.height} />
+      <span className="selected-format-label">
+        {format.ratio}
+        {detail && <span className="selected-format-detail">{detail}</span>}
+      </span>
+      <span className="muted">{label}</span>
+    </span>
   )
 }
 

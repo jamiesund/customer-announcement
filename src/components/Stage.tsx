@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
 import type { PreparedLogo } from '../lib/logo'
 import { renderFrame, rollArrowSeed } from '../lib/render'
 import { LOOP_SECONDS, type Format, type Settings } from '../lib/types'
@@ -24,6 +24,9 @@ export function Stage({
 }) {
   const wrapRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const tipRef = useRef<HTMLDivElement>(null)
+  const tipPoint = useRef({ x: 0, y: 0 })
+  const tipTimer = useRef<number | null>(null)
   const [box, setBox] = useState({ w: 0, h: 0 })
   const [playing, setPlaying] = useState(true)
   const [time, setTime] = useState(0)
@@ -101,6 +104,49 @@ export function Stage({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cssW, cssH])
 
+  const placePreviewTip = () => {
+    const tip = tipRef.current
+    if (!tip) return
+    const { x: cursorX, y: cursorY } = tipPoint.current
+    const width = tip.offsetWidth
+    const height = tip.offsetHeight
+    let x = cursorX + 12
+    let y = cursorY + 16
+    if (x + width > window.innerWidth - 8) x = cursorX - width - 12
+    if (y + height > window.innerHeight - 8) y = cursorY - height - 12
+    tip.style.transform = `translate(${x}px, ${y}px)`
+  }
+
+  const showPreviewTip = (e: ReactMouseEvent) => {
+    tipPoint.current = { x: e.clientX, y: e.clientY }
+    const tip = tipRef.current
+    if (!tip) return
+    if (tip.classList.contains('visible')) {
+      placePreviewTip()
+      return
+    }
+    if (tipTimer.current != null) return
+    tipTimer.current = window.setTimeout(() => {
+      tipTimer.current = null
+      tip.classList.add('visible')
+      placePreviewTip()
+    }, 350)
+  }
+
+  const hidePreviewTip = () => {
+    if (tipTimer.current != null) {
+      window.clearTimeout(tipTimer.current)
+      tipTimer.current = null
+    }
+    tipRef.current?.classList.remove('visible')
+  }
+
+  useEffect(() => {
+    return () => {
+      if (tipTimer.current != null) window.clearTimeout(tipTimer.current)
+    }
+  }, [])
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement
@@ -135,8 +181,17 @@ export function Stage({
             {format.label} · {format.width}×{format.height} · {format.use}
           </div>
         </div>
-        <div className="stage-frame" style={{ width: cssW, height: cssH }}>
-          <canvas ref={canvasRef} style={{ width: cssW, height: cssH }} />
+        <div
+          className="stage-frame"
+          style={{ width: cssW, height: cssH }}
+          onMouseOver={showPreviewTip}
+          onMouseMove={showPreviewTip}
+          onMouseLeave={hidePreviewTip}
+        >
+          <canvas ref={canvasRef} style={{ width: cssW, height: cssH }} aria-label="Preview only" />
+          <div ref={tipRef} className="stage-tip" role="tooltip">
+            Preview only
+          </div>
           {!logo && (
             <div className="stage-placeholder">
               <strong>Drop a logo here</strong>
