@@ -94,7 +94,7 @@ export async function renderThumbnail(settings: Settings, logo: PreparedLogo | n
   const ctx = canvas.getContext('2d')!
   // Render a 1920×1080 composition at a third of the size so it matches the landscape export.
   ctx.scale(width / 1920, height / 1080)
-  renderFrame(ctx, 1920, 1080, 0.5, settings, logo)
+  renderFrame(ctx, 1920, 1080, 0.96, settings, logo)
   return new Promise((resolve) => canvas.toBlob((b) => resolve(b), 'image/jpeg', 0.85))
 }
 

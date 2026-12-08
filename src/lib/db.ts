@@ -24,7 +24,7 @@ export async function getProject(id: string): Promise<ProjectRecord | undefined>
   const p = await db.get('projects', id)
   if (!p) return undefined
   // Fill in any settings added after this project was created.
-  return { ...p, settings: { ...DEFAULT_SETTINGS, ...p.settings } }
+  return { ...p, settings: { ...DEFAULT_SETTINGS, ...p.settings, style: 'pen' } }
 }
 
 export async function createProject(name: string): Promise<ProjectRecord> {

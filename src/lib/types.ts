@@ -3,6 +3,19 @@ export const FPS = 30
 export const FRAME_COUNT = LOOP_SECONDS * FPS
 
 export type CaptionSize = 'small' | 'medium' | 'large'
+export type AnimationStyle = 'pen'
+
+export const PEN_CAPTION_LIMIT = 28
+export const PEN_CAPTIONS = [
+  'Welcome',
+  'Welcome on board',
+  'New SDK customer',
+  'Made with tldraw',
+] as const
+
+export function isPenPreset(text: string): boolean {
+  return (PEN_CAPTIONS as readonly string[]).includes(text.trim())
+}
 
 export interface Settings {
   /** Logo size relative to the short side of the frame, 0.2 – 0.6 */
@@ -13,6 +26,8 @@ export interface Settings {
   accentColor: string
   captionText: string
   captionSize: CaptionSize
+  /** The pen writes the intro, then the logo. */
+  style: AnimationStyle
   formats: string[]
   previewFormat: string
 }
@@ -55,6 +70,7 @@ export const DEFAULT_SETTINGS: Settings = {
   accentColor: '#3a3a3c',
   captionText: '',
   captionSize: 'medium',
+  style: 'pen',
   formats: ['square', 'vertical', 'landscape'],
   previewFormat: 'square',
 }
