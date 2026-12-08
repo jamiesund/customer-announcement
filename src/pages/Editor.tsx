@@ -17,6 +17,7 @@ import {
   getFormat,
   shapeColorOf,
   shapeOf,
+  introWhenOf,
   isPenPreset,
   PEN_CAPTION_LIMIT,
   PEN_CAPTIONS,
@@ -283,8 +284,9 @@ export function Editor() {
             <Segmented
               value={settings.style}
               options={[
-                { value: 'pen', label: 'Pen' },
+                { value: 'pen', label: 'Draw' },
                 { value: 'arrows', label: 'Shapes' },
+                { value: 'wall', label: 'Frames' },
               ]}
               onChange={(style) => update('style', style)}
             />
@@ -325,43 +327,58 @@ export function Editor() {
             )}
           </Section>
 
-          {settings.style === 'pen' && <Section title="Intro">
-              <div className="presets">
-                {PEN_CAPTIONS.map((preset) => (
+          {(settings.style === 'pen' || settings.style === 'wall') && <Section title="Intro">
+              {settings.style === 'wall' && (
+                <Field label="Timing">
+                  <Segmented
+                    label="When the intro is shown"
+                    value={introWhenOf(settings.introWhen)}
+                    options={[
+                      { value: 'before', label: 'Before' },
+                      { value: 'after', label: 'After' },
+                    ]}
+                    onChange={(introWhen) => update('introWhen', introWhen)}
+                  />
+                </Field>
+              )}
+              <Field
+                label="Text"
+                hint={`${Math.min(settings.captionText.length, PEN_CAPTION_LIMIT)}/${PEN_CAPTION_LIMIT}`}
+              >
+                <div className="presets">
+                  {PEN_CAPTIONS.map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      className={settings.captionText.trim() === preset ? 'active' : ''}
+                      aria-pressed={settings.captionText.trim() === preset}
+                      onClick={() => update('captionText', preset)}
+                    >
+                      {preset}
+                    </button>
+                  ))}
                   <button
-                    key={preset}
                     type="button"
-                    className={settings.captionText.trim() === preset ? 'active' : ''}
-                    aria-pressed={settings.captionText.trim() === preset}
-                    onClick={() => update('captionText', preset)}
+                    className={!isPenPreset(settings.captionText) ? 'active' : ''}
+                    aria-pressed={!isPenPreset(settings.captionText)}
+                    onClick={() => {
+                      if (isPenPreset(settings.captionText)) update('captionText', '')
+                      customInputRef.current?.focus()
+                    }}
                   >
-                    {preset}
+                    Custom
                   </button>
-                ))}
-                <button
-                  type="button"
-                  className={!isPenPreset(settings.captionText) ? 'active' : ''}
-                  aria-pressed={!isPenPreset(settings.captionText)}
-                  onClick={() => {
-                    if (isPenPreset(settings.captionText)) update('captionText', '')
-                    customInputRef.current?.focus()
-                  }}
-                >
-                  Custom
-                </button>
-              </div>
-              <input
-                ref={customInputRef}
-                className="input"
-                aria-label="Intro text"
-                placeholder="Type your own"
-                value={settings.captionText.slice(0, PEN_CAPTION_LIMIT)}
-                maxLength={PEN_CAPTION_LIMIT}
-                onChange={(e) => update('captionText', e.target.value.slice(0, PEN_CAPTION_LIMIT))}
-              />
-              <span className="field-hint">
-                {Math.min(settings.captionText.length, PEN_CAPTION_LIMIT)}/{PEN_CAPTION_LIMIT}
-              </span>
+                </div>
+                <input
+                  ref={customInputRef}
+                  className="input"
+                  aria-label="Intro text"
+                  placeholder="Type your own"
+                  value={settings.captionText.slice(0, PEN_CAPTION_LIMIT)}
+                  maxLength={PEN_CAPTION_LIMIT}
+                  onChange={(e) => update('captionText', e.target.value.slice(0, PEN_CAPTION_LIMIT))}
+                />
+              </Field>
             </Section>}
 
           </div>

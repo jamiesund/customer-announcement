@@ -173,5 +173,13 @@ function withLogoColors(settings: Settings, logo: PreparedLogo): Settings {
   const readable = (p: Palette) =>
     Math.max(lowContrastShare(logo, hexToRgb(p.bgColor)), lowContrastShare(logo, hexToRgb(p.bgColor2))) < 0.2
   const palette = candidates.find(readable) ?? candidates[0]
-  return { ...settings, ...DEFAULT_SETTINGS, bgColor: palette.bgColor, bgColor2: palette.bgColor2, accentColor: palette.accentColor }
+  return {
+    ...settings,
+    ...DEFAULT_SETTINGS,
+    wallSeed: settings.wallSeed,
+    introWhen: settings.introWhen,
+    bgColor: palette.bgColor,
+    bgColor2: palette.bgColor2,
+    accentColor: palette.accentColor,
+  }
 }

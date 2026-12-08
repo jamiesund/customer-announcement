@@ -3,7 +3,7 @@ export const FPS = 30
 export const FRAME_COUNT = LOOP_SECONDS * FPS
 
 export type CaptionSize = 'small' | 'medium' | 'large'
-export type AnimationStyle = 'pen' | 'arrows'
+export type AnimationStyle = 'pen' | 'arrows' | 'wall'
 export type ShapeKind = 'arrow' | 'heart' | 'star'
 
 export function shapeOf(value: string | undefined): ShapeKind {
@@ -53,6 +53,26 @@ export function arrowCountOf(value: number | undefined): number {
   return Math.max(ARROW_COUNT_MIN, Math.min(ARROW_COUNT_MAX, n))
 }
 
+/** A new wall arrangement. Zero is reserved so a missing seed can be detected. */
+export function rollWallSeed(): number {
+  const buf = new Uint32Array(1)
+  crypto.getRandomValues(buf)
+  const n = buf[0] & 0x7fffffff
+  return n === 0 ? 1 : n
+}
+
+export function wallSeedOf(value: number | undefined): number {
+  const n = Math.round(value ?? 0)
+  if (!Number.isFinite(n) || n <= 0) return 1
+  return n
+}
+
+export type IntroWhen = 'before' | 'after'
+
+export function introWhenOf(value: unknown): IntroWhen {
+  return value === 'after' ? 'after' : 'before'
+}
+
 export const PEN_CAPTION_LIMIT = 28
 export const PEN_CAPTIONS = [
   'Welcome',
@@ -74,7 +94,9 @@ export interface Settings {
   accentColor: string
   captionText: string
   captionSize: CaptionSize
-  /** Pen writes the intro. Shapes fly in around the logo. */
+  /** Frames only. When the intro types on, relative to the logo landing. */
+  introWhen: IntroWhen
+  /** Pen writes the intro. Shapes fly in around the logo. Logo wall sets it on a card. */
   style: AnimationStyle
   /** Which shape the Shapes effect draws. */
   shape: ShapeKind
@@ -82,6 +104,8 @@ export interface Settings {
   shapeColors: ShapeColors
   /** Shapes placed around the logo, between ARROW_COUNT_MIN and ARROW_COUNT_MAX. */
   arrowCount: number
+  /** Shuffles the 24 wall logos. Stable for one video, new for each project. */
+  wallSeed: number
   formats: string[]
   previewFormat: string
 }
@@ -124,10 +148,12 @@ export const DEFAULT_SETTINGS: Settings = {
   accentColor: '#3a3a3c',
   captionText: '',
   captionSize: 'medium',
+  introWhen: 'before',
   style: 'pen',
   shape: 'arrow',
   shapeColors: {},
   arrowCount: 16,
+  wallSeed: 1,
   formats: ['square', 'vertical', 'landscape'],
   previewFormat: 'square',
 }

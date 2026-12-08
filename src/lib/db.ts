@@ -2,6 +2,8 @@ import { openDB, type DBSchema } from 'idb'
 import {
   DEFAULT_SETTINGS,
   SHAPE_PALETTE,
+  introWhenOf,
+  rollWallSeed,
   shapeOf,
   type AnimationStyle,
   type ProjectRecord,
@@ -17,7 +19,14 @@ interface Schema extends DBSchema {
 }
 
 function knownStyle(style: AnimationStyle | undefined): AnimationStyle {
-  return style === 'arrows' ? 'arrows' : 'pen'
+  if (style === 'arrows' || style === 'wall') return style
+  return 'pen'
+}
+
+function knownWallSeed(value: unknown): number {
+  const n = typeof value === 'number' ? Math.round(value) : 0
+  if (Number.isFinite(n) && n > 0) return n
+  return rollWallSeed()
 }
 
 function knownShapeColors(value: unknown): ShapeColors {
@@ -57,6 +66,8 @@ export async function getProject(id: string): Promise<ProjectRecord | undefined>
       style: knownStyle(p.settings.style),
       shape: shapeOf(p.settings.shape),
       shapeColors: knownShapeColors(p.settings.shapeColors),
+      wallSeed: knownWallSeed(p.settings.wallSeed),
+      introWhen: introWhenOf(p.settings.introWhen),
     },
   }
 }
@@ -68,7 +79,7 @@ export async function createProject(name: string): Promise<ProjectRecord> {
     name: name.trim() || 'Untitled',
     createdAt: now,
     updatedAt: now,
-    settings: { ...DEFAULT_SETTINGS },
+    settings: { ...DEFAULT_SETTINGS, wallSeed: rollWallSeed() },
     logoName: null,
     thumbnail: null,
   }
@@ -109,6 +120,7 @@ export async function duplicateProject(id: string): Promise<ProjectRecord | unde
     name: `${source.name} copy`,
     createdAt: now,
     updatedAt: now,
+    settings: { ...source.settings, wallSeed: rollWallSeed() },
   }
   const tx = db.transaction(['projects', 'logos'], 'readwrite')
   await tx.objectStore('projects').put(copy)

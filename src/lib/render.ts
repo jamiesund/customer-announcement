@@ -1,7 +1,8 @@
 import { renderArrowFrame, rollArrowSeed, whenBadgeReady } from './arrowFrame'
 import type { PreparedLogo } from './logo'
 import { renderPenFrame } from './penFrame'
-import type { AnimationStyle, Settings } from './types'
+import { LOOP_SECONDS, type AnimationStyle, type Settings } from './types'
+import { renderWallFrame, whenWallReady } from './wallFrame'
 
 /**
  * Draws one frame of the loop.
@@ -21,6 +22,10 @@ export function renderFrame(
     renderArrowFrame(ctx, W, H, phase, s, logo, arrowSeed)
     return
   }
+  if (s.style === 'wall') {
+    renderWallFrame(ctx, W, H, phase, s, logo)
+    return
+  }
   renderPenFrame(ctx, W, H, phase, s, logo)
 }
 
@@ -28,10 +33,12 @@ export { rollArrowSeed }
 
 /** A frame where the effect has landed, used for still thumbnails. */
 export function heroPhase(style: AnimationStyle): number {
-  return style === 'arrows' ? 0.5 : 0.96
+  if (style === 'arrows') return 0.5
+  if (style === 'wall') return 5.5 / LOOP_SECONDS
+  return 0.96
 }
 
-/** Loads artwork the arrows effect draws, so export does not start before it. */
+/** Loads artwork the effects draw, so export does not start before it. */
 export function prepareRender(): Promise<void> {
-  return whenBadgeReady()
+  return Promise.all([whenBadgeReady(), whenWallReady()]).then(() => undefined)
 }
