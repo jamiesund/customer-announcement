@@ -1,9 +1,34 @@
 import { openDB, type DBSchema } from 'idb'
-import { DEFAULT_SETTINGS, type ProjectRecord, type Settings } from './types'
+import {
+  DEFAULT_SETTINGS,
+  SHAPE_PALETTE,
+  shapeOf,
+  type AnimationStyle,
+  type ProjectRecord,
+  type Settings,
+  type ShapeColor,
+  type ShapeColors,
+  type ShapeKind,
+} from './types'
 
 interface Schema extends DBSchema {
   projects: { key: string; value: ProjectRecord }
   logos: { key: string; value: Blob }
+}
+
+function knownStyle(style: AnimationStyle | undefined): AnimationStyle {
+  return style === 'arrows' ? 'arrows' : 'pen'
+}
+
+function knownShapeColors(value: unknown): ShapeColors {
+  if (!value || typeof value !== 'object') return {}
+  const source = value as Record<string, unknown>
+  const colors: ShapeColors = {}
+  for (const shape of ['arrow', 'heart', 'star'] as const satisfies readonly ShapeKind[]) {
+    const id = source[shape]
+    if (typeof id === 'string' && SHAPE_PALETTE.some((color) => color.id === id)) colors[shape] = id as ShapeColor
+  }
+  return colors
 }
 
 const dbPromise = openDB<Schema>('logo-loops', 1, {
@@ -24,7 +49,16 @@ export async function getProject(id: string): Promise<ProjectRecord | undefined>
   const p = await db.get('projects', id)
   if (!p) return undefined
   // Fill in any settings added after this project was created.
-  return { ...p, settings: { ...DEFAULT_SETTINGS, ...p.settings, style: 'pen' } }
+  return {
+    ...p,
+    settings: {
+      ...DEFAULT_SETTINGS,
+      ...p.settings,
+      style: knownStyle(p.settings.style),
+      shape: shapeOf(p.settings.shape),
+      shapeColors: knownShapeColors(p.settings.shapeColors),
+    },
+  }
 }
 
 export async function createProject(name: string): Promise<ProjectRecord> {

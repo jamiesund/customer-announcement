@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react'
+import { SHAPE_ICON_PATH } from '../lib/penToolbar'
+import { SHAPE_PALETTE, type ShapeColor, type ShapeKind } from '../lib/types'
 
 export function Section({
   title,
@@ -38,24 +40,65 @@ export function Segmented<T extends string>({
   options,
   onChange,
   disabled,
+  label,
 }: {
   value: T
-  options: { value: T; label: string }[]
+  options: { value: T; label: string; icon?: ReactNode }[]
   onChange: (v: T) => void
   disabled?: boolean
+  label?: string
 }) {
   return (
-    <div className="segmented" role="radiogroup">
+    <div className="segmented" role="radiogroup" aria-label={label}>
       {options.map((o) => (
         <button
           key={o.value}
+          type="button"
           role="radio"
+          aria-label={o.label}
           aria-checked={value === o.value}
           className={value === o.value ? 'active' : ''}
           disabled={disabled}
           onClick={() => onChange(o.value)}
         >
-          {o.label}
+          {o.icon ?? o.label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+export function ShapeIcon({ shape }: { shape: ShapeKind }) {
+  return (
+    <svg className="shape-icon" viewBox="0 0 30 30" aria-hidden="true">
+      <path
+        d={SHAPE_ICON_PATH[shape]}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
+export function ColorPalette({ value, onChange }: { value: ShapeColor; onChange: (color: ShapeColor) => void }) {
+  return (
+    <div className="color-palette" role="radiogroup" aria-label="Colour">
+      {SHAPE_PALETTE.map((color) => (
+        <button
+          key={color.id}
+          type="button"
+          role="radio"
+          aria-checked={value === color.id}
+          aria-label={color.label}
+          className={value === color.id ? 'active' : ''}
+          onClick={() => onChange(color.id)}
+        >
+          <span className="color-palette-hit">
+            <span className="color-palette-swatch" style={{ background: color.hex }} />
+          </span>
         </button>
       ))}
     </div>
@@ -71,6 +114,7 @@ export function Slider({
   format,
   disabled,
   labels,
+  label,
 }: {
   value: number
   min: number
@@ -80,6 +124,7 @@ export function Slider({
   format?: (v: number) => string
   disabled?: boolean
   labels?: [string, string]
+  label?: string
 }) {
   return (
     <div className={`slider ${disabled ? 'disabled' : ''}`}>
@@ -91,6 +136,7 @@ export function Slider({
           step={step}
           value={value}
           disabled={disabled}
+          aria-label={label}
           onChange={(e) => onChange(Number(e.target.value))}
         />
         {format && <span className="slider-value">{format(value)}</span>}

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { PreparedLogo } from '../lib/logo'
-import { renderFrame } from '../lib/render'
+import { renderFrame, rollArrowSeed } from '../lib/render'
 import { LOOP_SECONDS, type Format, type Settings } from '../lib/types'
 
 const PADDING = 48
@@ -30,11 +30,15 @@ export function Stage({
   const [dragOver, setDragOver] = useState(false)
 
   // Latest values for the animation loop without restarting it.
-  const live = useRef({ settings, logo, format, time: 0, playing: true })
+  const live = useRef({ settings, logo, format, time: 0, playing: true, seed: rollArrowSeed() })
   live.current.settings = settings
   live.current.logo = logo
   live.current.format = format
   live.current.playing = playing
+
+  useEffect(() => {
+    if (settings.style === 'arrows') live.current.seed = rollArrowSeed()
+  }, [settings.style])
 
   useLayoutEffect(() => {
     const el = wrapRef.current!
@@ -63,10 +67,10 @@ export function Stage({
       canvas.height = ph
     }
     const ctx = canvas.getContext('2d')!
-    const { settings, logo, format, time } = live.current
+    const { settings, logo, format, time, seed } = live.current
     const scale = pw / format.width
     ctx.setTransform(scale, 0, 0, scale, 0, 0)
-    renderFrame(ctx, format.width, format.height, time / LOOP_SECONDS, settings, logo)
+    renderFrame(ctx, format.width, format.height, time / LOOP_SECONDS, settings, logo, seed)
   }
 
   useEffect(() => {
@@ -77,7 +81,12 @@ export function Stage({
       const dt = (now - last) / 1000
       last = now
       if (live.current.playing) {
-        live.current.time = (live.current.time + dt) % LOOP_SECONDS
+        const prev = live.current.time
+        live.current.time = (prev + dt) % LOOP_SECONDS
+        // Arrows are off screen at the join, so a new arrangement does not pop.
+        if (live.current.settings.style === 'arrows' && live.current.time < prev) {
+          live.current.seed = rollArrowSeed()
+        }
       }
       draw()
       const rounded = Math.round(live.current.time * 20) / 20

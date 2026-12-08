@@ -865,6 +865,9 @@ form .field + .field {
 }
 
 .segmented button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   flex: 1;
   height: 28px;
   border: none;
@@ -873,6 +876,12 @@ form .field + .field {
   cursor: pointer;
   font-size: 13px;
   color: var(--text-muted);
+}
+
+.shape-icon {
+  display: block;
+  width: 18px;
+  height: 18px;
 }
 
 .segmented button.active {
@@ -885,6 +894,52 @@ form .field + .field {
 .segmented button:disabled {
   cursor: default;
   opacity: 0.6;
+}
+
+.color-palette {
+  display: flex;
+  flex-wrap: wrap;
+  width: 148px;
+  padding: 2px 2px 0;
+}
+
+.color-palette button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.color-palette-hit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+}
+
+.color-palette button:hover .color-palette-hit,
+.color-palette button.active .color-palette-hit {
+  background: rgb(0 0 0 / 5.5%);
+}
+
+.color-palette button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.color-palette-swatch {
+  display: block;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
 }
 
 .slider-row {

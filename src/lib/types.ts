@@ -3,7 +3,55 @@ export const FPS = 30
 export const FRAME_COUNT = LOOP_SECONDS * FPS
 
 export type CaptionSize = 'small' | 'medium' | 'large'
-export type AnimationStyle = 'pen'
+export type AnimationStyle = 'pen' | 'arrows'
+export type ShapeKind = 'arrow' | 'heart' | 'star'
+
+export function shapeOf(value: string | undefined): ShapeKind {
+  return value === 'heart' || value === 'star' ? value : 'arrow'
+}
+
+/** tldraw's shape palette, in the same order as the style panel. */
+export const SHAPE_PALETTE = [
+  { id: 'black', label: 'Black', hex: '#1D1D1D' },
+  { id: 'grey', label: 'Grey', hex: '#9FA8B2' },
+  { id: 'light-violet', label: 'Light violet', hex: '#E085F4' },
+  { id: 'violet', label: 'Violet', hex: '#AE3EC9' },
+  { id: 'blue', label: 'Blue', hex: '#4465E9' },
+  { id: 'light-blue', label: 'Light blue', hex: '#4BA1F1' },
+  { id: 'yellow', label: 'Yellow', hex: '#F1AC4B' },
+  { id: 'orange', label: 'Orange', hex: '#E16919' },
+  { id: 'green', label: 'Green', hex: '#099268' },
+  { id: 'light-green', label: 'Light green', hex: '#4CB05E' },
+  { id: 'light-red', label: 'Light red', hex: '#F87777' },
+  { id: 'red', label: 'Red', hex: '#E03131' },
+] as const
+
+export type ShapeColor = (typeof SHAPE_PALETTE)[number]['id']
+
+const DEFAULT_SHAPE_COLOR: Record<ShapeKind, ShapeColor> = {
+  arrow: 'light-green',
+  heart: 'red',
+  star: 'yellow',
+}
+
+export type ShapeColors = Partial<Record<ShapeKind, ShapeColor>>
+
+/** That shape's chosen colour, or its own default. A choice never carries to another shape. */
+export function shapeColorOf(shape: ShapeKind, colors: ShapeColors | undefined): (typeof SHAPE_PALETTE)[number] {
+  const chosen = SHAPE_PALETTE.find((color) => color.id === colors?.[shape])
+  if (chosen) return chosen
+  return SHAPE_PALETTE.find((color) => color.id === DEFAULT_SHAPE_COLOR[shape])!
+}
+
+/** How many arrows the Arrows effect places around the logo. */
+export const ARROW_COUNT_MIN = 6
+export const ARROW_COUNT_MAX = 24
+
+export function arrowCountOf(value: number | undefined): number {
+  const n = Math.round(value ?? 16)
+  if (!Number.isFinite(n)) return 16
+  return Math.max(ARROW_COUNT_MIN, Math.min(ARROW_COUNT_MAX, n))
+}
 
 export const PEN_CAPTION_LIMIT = 28
 export const PEN_CAPTIONS = [
@@ -26,8 +74,14 @@ export interface Settings {
   accentColor: string
   captionText: string
   captionSize: CaptionSize
-  /** The pen writes the intro, then the logo. */
+  /** Pen writes the intro. Shapes fly in around the logo. */
   style: AnimationStyle
+  /** Which shape the Shapes effect draws. */
+  shape: ShapeKind
+  /** A palette colour chosen for one shape. Missing shapes keep their own default. */
+  shapeColors: ShapeColors
+  /** Shapes placed around the logo, between ARROW_COUNT_MIN and ARROW_COUNT_MAX. */
+  arrowCount: number
   formats: string[]
   previewFormat: string
 }
@@ -71,6 +125,9 @@ export const DEFAULT_SETTINGS: Settings = {
   captionText: '',
   captionSize: 'medium',
   style: 'pen',
+  shape: 'arrow',
+  shapeColors: {},
+  arrowCount: 16,
   formats: ['square', 'vertical', 'landscape'],
   previewFormat: 'square',
 }

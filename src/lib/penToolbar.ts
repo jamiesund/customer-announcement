@@ -1,6 +1,6 @@
 /** tldraw's toolbar, traced from the SDK icons (30×30 viewBox, 2px stroke). */
 
-export type PenTool = 'select' | 'pen'
+export type PenTool = 'select' | 'pen' | 'arrow' | 'heart' | 'star'
 
 export interface ToolbarBox {
   top: number
@@ -109,7 +109,18 @@ const TOOLS: { parts: Part[]; slot: number; icon: number }[] = [
       },
     ],
   },
-  { slot: SLOT, icon: ICON_SIZE, parts: [{ d: 'M25 3a2 2 0 0 1 2 2v20a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z', draw: 'stroke' }] },
+  {
+    slot: SLOT,
+    icon: ICON_SIZE,
+    parts: [
+      {
+        d: 'M15 2.823 3.346 16.987a1 1 0 0 0 .772 1.636H8.2v8.2h13.6v-8.2h4.082a1 1 0 0 0 .772-1.636z',
+        draw: 'stroke',
+        cap: 'round',
+        join: 'round',
+      },
+    ],
+  },
   {
     slot: MORE_SLOT,
     icon: MORE_ICON_SIZE,
@@ -125,6 +136,20 @@ const TOOLS: { parts: Part[]; slot: number; icon: number }[] = [
 
 const paths = TOOLS.map((tool) => tool.parts.map((part) => new Path2D(part.d)))
 
+/** The geo tool shows the shape that is flying in. Same 30×30, 2px stroke icons. */
+export const SHAPE_ICON_PATH = {
+  arrow: 'M15 2.823 3.346 16.987a1 1 0 0 0 .772 1.636H8.2v8.2h13.6v-8.2h4.082a1 1 0 0 0 .772-1.636z',
+  heart:
+    'M2 10.118C2 .954 14.025.954 15 8.31c.975-7.355 13-7.355 13 1.81 0 7.835-9.75 10.85-13 16.88-3.25-6.03-13-9.044-13-16.882',
+  star: 'm7.347 17.74-.81.587.81-.588-4.113-5.66 6.654-2.161a2 2 0 0 0 1-.727L15 3.531l4.112 5.66.809-.588-.81.588a2 2 0 0 0 1.001.727l6.654 2.161-4.113 5.66a2 2 0 0 0-.382 1.176v6.996l-6.653-2.162-.309.95.31-.95a2 2 0 0 0-1.237 0l.309.95-.31-.95-6.653 2.162v-6.996a2 2 0 0 0-.381-1.176Z',
+} as const
+
+const SHAPE_ICON: Record<keyof typeof SHAPE_ICON_PATH, Path2D> = {
+  arrow: new Path2D(SHAPE_ICON_PATH.arrow),
+  heart: new Path2D(SHAPE_ICON_PATH.heart),
+  star: new Path2D(SHAPE_ICON_PATH.star),
+}
+
 export function toolbarBox(W: number, H: number): ToolbarBox {
   const m = metrics(W, H)
   return { top: m.actionY, button: m.button, scale: m.s }
@@ -132,7 +157,7 @@ export function toolbarBox(W: number, H: number): ToolbarBox {
 
 export function drawTldrawToolbar(ctx: CanvasRenderingContext2D, W: number, H: number, tool: PenTool, actionsAlpha: number) {
   const m = metrics(W, H)
-  const active = tool === 'select' ? 0 : 2
+  const active = tool === 'select' ? 0 : tool === 'pen' ? 2 : 8
 
   if (actionsAlpha > 0.01) {
     ctx.save()
@@ -160,7 +185,7 @@ export function drawTldrawToolbar(ctx: CanvasRenderingContext2D, W: number, H: n
       ctx.fill()
     }
     const color = i === active ? ON_BLUE : i === 0 ? SELECT_ICON : ICON
-    drawParts(ctx, i, x + slot / 2, m.barY + m.barH / 2, m.s * TOOLS[i].icon, color)
+    drawParts(ctx, i, x + slot / 2, m.barY + m.barH / 2, m.s * TOOLS[i].icon, color, tool)
     x += slot
   }
 }
@@ -204,13 +229,28 @@ function metrics(W: number, H: number): Metrics {
 
 const ACTIONS = [undo, redo, trash, copy, comment, kebab]
 
-function drawParts(ctx: CanvasRenderingContext2D, index: number, cx: number, cy: number, size: number, color: string) {
+function drawParts(
+  ctx: CanvasRenderingContext2D,
+  index: number,
+  cx: number,
+  cy: number,
+  size: number,
+  color: string,
+  tool: PenTool,
+) {
   ctx.save()
   ctx.translate(cx - size / 2, cy - size / 2)
   ctx.scale(size / 30, size / 30)
   ctx.lineWidth = 2
   ctx.strokeStyle = color
   ctx.fillStyle = color
+  if (index === 8 && (tool === 'arrow' || tool === 'heart' || tool === 'star')) {
+    ctx.lineCap = 'round'
+    ctx.lineJoin = 'round'
+    ctx.stroke(SHAPE_ICON[tool])
+    ctx.restore()
+    return
+  }
   TOOLS[index].parts.forEach((part, i) => {
     const path = paths[index][i]
     if (part.draw === 'fill') ctx.fill(path, part.evenodd ? 'evenodd' : 'nonzero')
