@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { ColorPalette, DirectionIcon, Field, Section, Segmented, ShapeIcon, Slider } from '../components/controls'
-import { TldrawLogo } from '../components/TldrawLogo'
+import { TldrawMark } from '../components/TldrawLogo'
 import { ExportDialog } from '../components/ExportDialog'
 import { Stage } from '../components/Stage'
 import { hexToRgb } from '../lib/color'
@@ -201,30 +201,24 @@ export function Editor() {
     <div className="editor">
       <div className="editor-body">
         <aside className="sidebar">
+          <div className="editor-bar">
+            <Link to="/" className="editor-brand" aria-label="Videos">
+              <TldrawMark />
+              <span>Videos</span>
+            </Link>
+            <span className={`save-state ${saveState}`}>
+              {saveState === 'saving' ? 'Saving…' : saveState === 'error' ? 'Not saved' : 'Saved'}
+            </span>
+          </div>
           <div className="sidebar-scroll">
-          <Section
-            title="Logo"
-            lead={
-              <>
-                <TldrawLogo />
-                <div className="project-bar">
-                  <Link to="/" className="back-link">
-                    ← Videos
-                  </Link>
-                  <span className={`save-state ${saveState}`}>
-                    {saveState === 'saving' ? 'Saving…' : saveState === 'error' ? 'Not saved' : 'Saved'}
-                  </span>
-                </div>
-                <input
-                  className="title-input"
-                  value={name}
-                  maxLength={80}
-                  onChange={(e) => setName(e.target.value)}
-                  aria-label="Video name"
-                />
-              </>
-            }
-          >
+          <input
+            className="title-input"
+            value={name}
+            maxLength={80}
+            onChange={(e) => setName(e.target.value)}
+            aria-label="Video name"
+          />
+          <Section title="Logo">
             <input
               ref={fileInput}
               type="file"

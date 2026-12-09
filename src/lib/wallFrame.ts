@@ -1,5 +1,5 @@
 import { paintBackdrop } from './backdrop'
-import { prepareLogo, whiteInk, type PreparedLogo } from './logo'
+import { logoOnDark, prepareLogo, whiteInk, type PreparedLogo } from './logo'
 import { drawTldrawToolbar } from './penToolbar'
 import { themes, tokens, type ThemeColors } from './tokens'
 import { LOOP_SECONDS, PEN_CAPTION_LIMIT, wallMotionOf, wallSeedOf, type IntroWhen, type Settings, type WallMotion } from './types'
@@ -823,7 +823,7 @@ function drawCustomer(
   ctx.scale(scale, scale)
   const w = fitted.w * camera.zoom
   const h = fitted.h * camera.zoom
-  ctx.drawImage(logo.image, -w / 2, -h / 2, w, h)
+  ctx.drawImage(logoOnDark(logo, paint), -w / 2, -h / 2, w, h)
   ctx.restore()
 }
 
