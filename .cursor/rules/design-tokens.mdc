@@ -1,0 +1,26 @@
+---
+description: Use tldraw SDK tokens for colour, space, radius, shadow, and UI type
+alwaysApply: true
+---
+
+# Design tokens
+
+`src/lib/tokens.ts` is the only source of truth for UI colour, space, radius, shadow, and type. CSS variables (`--tl-*`) are generated from it in `src/main.tsx`. Use those tokens for new and edited UI unless the user explicitly asks for a different value.
+
+- In CSS, use `var(--tl-*)`. Do not add raw hex, rgba, px spacing, radius, shadow, or font values.
+- In canvas code (`src/lib`), import `tokens` and `scaled`. Multiply token px by the frame scale. Do not draw with raw px.
+- Shape colours (arrow, heart, star, pen ink) come from `tokens.shape` via `SHAPE_PALETTE`.
+- If no token matches, use the nearest one and say so. Do not invent a new colour or size.
+- Leave customer logo and video background colours alone (`logo.ts`, `DEFAULT_SETTINGS`). Those are content, not chrome.
+- Keep existing exceptions: 1px hairlines, pill radii, and layout widths with no nearby token (sidebar, page max-width, grid tracks).
+
+```css
+/* ❌ */ color: #2b5cd6; padding: 6px; box-shadow: 0 2px 8px rgba(0,0,0,.06);
+/* ✅ */ color: var(--tl-color-primary); padding: var(--tl-space-2); box-shadow: var(--tl-shadow-1);
+```
+
+```ts
+/* ❌ */ ctx.fillStyle = '#3182ED'
+/* ✅ */ ctx.fillStyle = tokens.color.primary
+/* ✅ */ const barH = scaled(tokens.space.tool, scale)
+```

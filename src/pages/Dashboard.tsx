@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { Modal } from '../components/Modal'
 import { NewProjectDialog } from '../components/NewProjectDialog'
-import { TldrawLogo } from '../components/TldrawLogo'
-import { deleteProject, duplicateProject, getLogo, listProjects } from '../lib/db'
+import { TldrawMark } from '../components/TldrawLogo'
+import { deleteProject, duplicateProject, getLogo, listProjects, updateProject } from '../lib/db'
 import { prepareLogo, type PreparedLogo } from '../lib/logo'
 import { renderFrame, rollArrowSeed } from '../lib/render'
-import { getFormat, LOOP_SECONDS, type ProjectRecord } from '../lib/types'
+import { LOOP_SECONDS, type ProjectRecord } from '../lib/types'
 
 export function Dashboard() {
   const [projects, setProjects] = useState<ProjectRecord[] | null>(null)
@@ -31,47 +32,45 @@ export function Dashboard() {
       <header className="topbar">
         <div className="topbar-inner">
           <div className="topbar-left">
-            <TldrawLogo />
+            <TldrawMark />
             <div className="brand">Logo Loops</div>
           </div>
-          <button className="button primary" onClick={() => setCreating(true)}>
-            New
-            <PlusIcon />
-          </button>
+          <div className="topbar-actions">
+            {projects && projects.length > 0 && (
+              <div className={`search ${searchOpen || query ? 'open' : ''}`}>
+                <button
+                  type="button"
+                  className="search-icon"
+                  onClick={() => {
+                    setSearchOpen(true)
+                    searchRef.current?.focus()
+                  }}
+                >
+                  <SearchIcon />
+                  <span className="search-label">Search</span>
+                </button>
+                <input
+                  ref={searchRef}
+                  type="search"
+                  placeholder="Search"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  onFocus={() => setSearchOpen(true)}
+                  onBlur={() => {
+                    if (!query) setSearchOpen(false)
+                  }}
+                />
+              </div>
+            )}
+            <button className="button primary" onClick={() => setCreating(true)}>
+              New
+              <PlusIcon />
+            </button>
+          </div>
         </div>
       </header>
 
       <main className="dashboard-main">
-        <div className="dashboard-heading">
-          <h1>Videos</h1>
-          {projects && projects.length > 0 && (
-            <div className={`search ${searchOpen || query ? 'open' : ''}`}>
-              <button
-                type="button"
-                className="search-icon"
-                onClick={() => {
-                  setSearchOpen(true)
-                  searchRef.current?.focus()
-                }}
-              >
-                <SearchIcon />
-                <span className="search-label">Search</span>
-              </button>
-              <input
-                ref={searchRef}
-                type="search"
-                placeholder="Search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                onFocus={() => setSearchOpen(true)}
-                onBlur={() => {
-                  if (!query) setSearchOpen(false)
-                }}
-              />
-            </div>
-          )}
-        </div>
-
         {projects === null ? null : projects.length === 0 ? (
           <div className="empty">
             <h2>No videos yet</h2>
@@ -82,9 +81,10 @@ export function Dashboard() {
           </div>
         ) : (
           <div className="grid">
-            <button className="card new-card" onClick={() => setCreating(true)}>
-              <span className="new-card-plus">+</span>
-              <span>New video</span>
+            <button className="card new-card" aria-label="New video" onClick={() => setCreating(true)}>
+              <span className="new-card-plus" aria-hidden>
+                +
+              </span>
             </button>
             {filtered!.map((p) => (
               <ProjectCard key={p.id} project={p} onChange={refresh} />
@@ -118,8 +118,11 @@ function SearchIcon() {
 function ProjectCard({ project, onChange }: { project: ProjectRecord; onChange: () => void }) {
   const [thumbUrl, setThumbUrl] = useState<string | null>(null)
   const [menuOpen, setMenuOpen] = useState(false)
+  const [renaming, setRenaming] = useState(false)
+  const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [playing, setPlaying] = useState(false)
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const progressRef = useRef<HTMLSpanElement>(null)
   const logoRef = useRef<PreparedLogo | null | undefined>(undefined)
 
   useEffect(() => {
@@ -159,7 +162,7 @@ function ProjectCard({ project, onChange }: { project: ProjectRecord; onChange: 
       const ctx = canvas.getContext('2d')
       if (!ctx) return
       let last = performance.now()
-      let time = LOOP_SECONDS * 0.5
+      let time = 0
       let seed = rollArrowSeed()
       const tick = (now: number) => {
         if (cancelled) return
@@ -167,6 +170,7 @@ function ProjectCard({ project, onChange }: { project: ProjectRecord; onChange: 
         last = now
         const prev = time
         time = (time + dt) % LOOP_SECONDS
+        if (progressRef.current) progressRef.current.style.transform = `scaleX(${time / LOOP_SECONDS})`
         if (project.settings.style === 'arrows' && time < prev) seed = rollArrowSeed()
         ctx.setTransform(width / 1920, 0, 0, height / 1080, 0, 0)
         renderFrame(ctx, 1920, 1080, time / LOOP_SECONDS, project.settings, logoRef.current ?? null, seed)
@@ -178,11 +182,9 @@ function ProjectCard({ project, onChange }: { project: ProjectRecord; onChange: 
     return () => {
       cancelled = true
       cancelAnimationFrame(raf)
+      if (progressRef.current) progressRef.current.style.transform = 'scaleX(0)'
     }
   }, [playing, thumbUrl, project.id, project.settings])
-
-  const formats = project.settings.formats.map((id) => getFormat(id).ratio)
-  const uniqueRatios = [...new Set(formats)]
 
   return (
     <div
@@ -196,13 +198,13 @@ function ProjectCard({ project, onChange }: { project: ProjectRecord; onChange: 
           {thumbUrl && <canvas ref={canvasRef} className={`thumb-live ${playing ? 'playing' : ''}`} />}
         </div>
         <div className="card-meta">
+          <div className="card-progress" aria-hidden>
+            <span ref={progressRef} />
+          </div>
           <div className="card-title" title={project.name}>
             {project.name}
           </div>
-          <div className="card-sub">
-            {formatDate(project.updatedAt)}
-            {uniqueRatios.length > 0 && <> · {uniqueRatios.join(', ')}</>}
-          </div>
+          <div className="card-sub">{formatDate(project.updatedAt)}</div>
         </div>
       </Link>
       <div className="card-menu">
@@ -219,6 +221,14 @@ function ProjectCard({ project, onChange }: { project: ProjectRecord; onChange: 
         {menuOpen && (
           <div className="menu" onClick={(e) => e.stopPropagation()}>
             <button
+              onClick={() => {
+                setMenuOpen(false)
+                setRenaming(true)
+              }}
+            >
+              Rename
+            </button>
+            <button
               onClick={async () => {
                 setMenuOpen(false)
                 await duplicateProject(project.id)
@@ -229,11 +239,9 @@ function ProjectCard({ project, onChange }: { project: ProjectRecord; onChange: 
             </button>
             <button
               className="danger"
-              onClick={async () => {
+              onClick={() => {
                 setMenuOpen(false)
-                if (!window.confirm(`Delete “${project.name}”? This can't be undone.`)) return
-                await deleteProject(project.id)
-                onChange()
+                setConfirmingDelete(true)
               }}
             >
               Delete
@@ -241,7 +249,120 @@ function ProjectCard({ project, onChange }: { project: ProjectRecord; onChange: 
           </div>
         )}
       </div>
+      {renaming && (
+        <RenameDialog
+          initialName={project.name}
+          onClose={() => setRenaming(false)}
+          onSave={async (name) => {
+            await updateProject(project.id, { name: name.trim() || 'Untitled' })
+            setRenaming(false)
+            onChange()
+          }}
+        />
+      )}
+      {confirmingDelete && (
+        <DeleteDialog
+          name={project.name}
+          onClose={() => setConfirmingDelete(false)}
+          onConfirm={async () => {
+            await deleteProject(project.id)
+            setConfirmingDelete(false)
+            onChange()
+          }}
+        />
+      )}
     </div>
+  )
+}
+
+function RenameDialog({
+  initialName,
+  onClose,
+  onSave,
+}: {
+  initialName: string
+  onClose: () => void
+  onSave: (name: string) => Promise<void>
+}) {
+  const [name, setName] = useState(initialName)
+  const [busy, setBusy] = useState(false)
+  const inputRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    inputRef.current?.select()
+  }, [])
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault()
+    if (busy) return
+    setBusy(true)
+    try {
+      await onSave(name)
+    } catch {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Modal title="Rename video" onClose={onClose} width={360}>
+      <form onSubmit={submit}>
+        <label className="field">
+          <span className="field-label">Name</span>
+          <input
+            ref={inputRef}
+            className="input"
+            autoFocus
+            value={name}
+            maxLength={80}
+            onChange={(e) => setName(e.target.value)}
+          />
+        </label>
+        <div className="modal-actions">
+          <button type="button" className="button" onClick={onClose} disabled={busy}>
+            Cancel
+          </button>
+          <button type="submit" className="button primary" disabled={busy}>
+            Save
+          </button>
+        </div>
+      </form>
+    </Modal>
+  )
+}
+
+function DeleteDialog({
+  name,
+  onClose,
+  onConfirm,
+}: {
+  name: string
+  onClose: () => void
+  onConfirm: () => Promise<void>
+}) {
+  const [busy, setBusy] = useState(false)
+
+  async function confirm() {
+    if (busy) return
+    setBusy(true)
+    try {
+      await onConfirm()
+    } catch {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Modal title="Delete video" onClose={onClose} width={360}>
+      <p>Delete “{name}”? This can't be undone.</p>
+      <div className="modal-actions">
+        <button type="button" className="button" onClick={onClose} disabled={busy}>
+          Cancel
+        </button>
+        <button type="button" className="button danger" onClick={confirm} disabled={busy} autoFocus>
+          Delete
+        </button>
+      </div>
+    </Modal>
   )
 }
 

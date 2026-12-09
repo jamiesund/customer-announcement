@@ -1,13 +1,14 @@
 import { prepareLogo, type PreparedLogo } from './logo'
 import { drawTldrawToolbar } from './penToolbar'
+import { tokens } from './tokens'
 import { LOOP_SECONDS, PEN_CAPTION_LIMIT, wallMotionOf, wallSeedOf, type IntroWhen, type Settings, type WallMotion } from './types'
 
-const CANVAS = '#F9FAFB'
-const CARD = '#FFFFFF'
-const BORDER = '#E4E5E9'
-const SELECT_BORDER = '#2F80ED'
-const LABEL = '#5A5F64'
-const UI_FONT = 'Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif'
+const CANVAS = tokens.color.background
+const CARD = tokens.color.panelContrast
+const BORDER = tokens.color.lowBorder
+const SELECT_BORDER = tokens.color.primary
+const LABEL = tokens.color.text3
+const UI_FONT = tokens.font.ui
 
 /** Frame height as a fraction of the short side. Width is 16:9. */
 const FRAME_H = 1 / 3.2
@@ -749,11 +750,11 @@ function drawCustomerLabel(ctx: CanvasRenderingContext2D, W: number, box: FrameB
   ctx.fillStyle = LABEL
   ctx.textAlign = 'left'
   ctx.textBaseline = 'bottom'
-  ctx.font = `500 ${size}px ${UI_FONT}`
+  ctx.font = `${tokens.font.weight} ${size}px ${UI_FONT}`
   const fullWidth = ctx.measureText(text).width
   if (fullWidth > box.frameW && fullWidth > 0) {
     size *= box.frameW / fullWidth
-    ctx.font = `500 ${size}px ${UI_FONT}`
+    ctx.font = `${tokens.font.weight} ${size}px ${UI_FONT}`
   }
   // On a tall close-up the centre frame is wider than the screen. Keep that label inside the view.
   const visibleLeft = -W / (2 * box.zoomIn) + box.gapX * 0.12
@@ -838,9 +839,9 @@ function drawCursor(ctx: CanvasRenderingContext2D, W: number, H: number, camera:
   ctx.translate(screen.x, screen.y)
   ctx.scale(size / MOVE_BOX, size / MOVE_BOX)
   ctx.translate(-MOVE_HOT, -MOVE_HOT)
-  ctx.fillStyle = '#ffffff'
+  ctx.fillStyle = tokens.color.panelContrast
   ctx.fill(MOVE_CURSOR_EDGE)
-  ctx.fillStyle = '#000000'
+  ctx.fillStyle = tokens.color.text
   for (const path of MOVE_CURSOR) ctx.fill(path)
   ctx.restore()
 }

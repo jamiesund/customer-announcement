@@ -112,22 +112,40 @@ export async function deleteProject(id: string): Promise<void> {
   await tx.done
 }
 
+/** "Name" → "Name copy", then "Name copy 2", "Name copy 3", skipping names already used. */
+export function nextCopyName(sourceName: string, existingNames: Iterable<string>): string {
+  const base = sourceName.replace(/(?: copy)+(?: \d+)?$/, '')
+  const taken = new Set(existingNames)
+  if (!taken.has(`${base} copy`)) return `${base} copy`
+  let n = 2
+  while (taken.has(`${base} copy ${n}`)) n += 1
+  return `${base} copy ${n}`
+}
+
 export async function duplicateProject(id: string): Promise<ProjectRecord | undefined> {
   const db = await dbPromise
-  const source = await db.get('projects', id)
-  if (!source) return undefined
-  const logo = await db.get('logos', id)
   const now = Date.now()
+  const tx = db.transaction(['projects', 'logos'], 'readwrite')
+  const projects = tx.objectStore('projects')
+  const source = await projects.get(id)
+  if (!source) {
+    await tx.done
+    return undefined
+  }
+  const existing = await projects.getAll()
+  const logo = await tx.objectStore('logos').get(id)
   const copy: ProjectRecord = {
     ...source,
     id: crypto.randomUUID(),
-    name: `${source.name} copy`,
+    name: nextCopyName(
+      source.name,
+      existing.map((project) => project.name),
+    ),
     createdAt: now,
     updatedAt: now,
     settings: { ...source.settings, wallSeed: rollWallSeed() },
   }
-  const tx = db.transaction(['projects', 'logos'], 'readwrite')
-  await tx.objectStore('projects').put(copy)
+  await projects.put(copy)
   if (logo) await tx.objectStore('logos').put(logo, copy.id)
   await tx.done
   return copy
