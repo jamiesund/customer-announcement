@@ -231,7 +231,8 @@ export async function collectExportWriters(
   formats: Format[],
   active: () => boolean = () => true,
 ): Promise<ExportPick | 'download'> {
-  if (!pickerCanWrite()) return 'download'
+  // Several sizes are one zip. A save prompt per video is what the live site was doing.
+  if (formats.length > 1 || !pickerCanWrite()) return 'download'
   const writers: ExportWriter[] = []
   for (const format of formats) {
     if (!active()) return { writers, blocked: null }
