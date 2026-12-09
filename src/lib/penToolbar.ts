@@ -1,4 +1,4 @@
-import { scaled, shadowLayers, tokens } from './tokens'
+import { scaled, shadowLayers, tokens, type ThemeColors } from './tokens'
 
 /** tldraw's toolbar, traced from the SDK icons (30×30 viewBox, 2px stroke). */
 
@@ -11,15 +11,13 @@ export interface ToolbarBox {
   scale: number
 }
 
-const PANEL = tokens.color.panel
 const BLUE = tokens.color.primary
-const ON_BLUE = tokens.color.background
-const ICON = tokens.color.text1
-const SELECT_ICON = tokens.color.text0
+const ON_BLUE = tokens.color.onPrimary
 
 /** Design size of the bar. Everything else scales from this. */
 const BAR_H = tokens.space.tool
-const PAD = tokens.space[1]
+/** Matches the selected button's vertical inset, (bar − button) / 2. */
+const PAD = tokens.space[2]
 const SLOT = tokens.space.control
 const MORE_SLOT = tokens.space.control
 const BUTTON = tokens.space.control
@@ -166,6 +164,7 @@ export function drawTldrawToolbar(
   tool: PenTool,
   actionsAlpha: number,
   geo: keyof typeof SHAPE_ICON_PATH = 'arrow',
+  theme: ThemeColors,
 ) {
   const m = metrics(W, H)
   const active = tool === 'select' ? 0 : tool === 'pen' ? 2 : tool === 'text' ? 5 : 8
@@ -173,16 +172,16 @@ export function drawTldrawToolbar(
   if (actionsAlpha > 0.01) {
     ctx.save()
     ctx.globalAlpha = actionsAlpha
-    fillPanel(ctx, m.actionX, m.actionY, m.actionW, m.actionH, m.s * BAR_RADIUS)
+    fillPanel(ctx, m.actionX, m.actionY, m.actionW, m.actionH, m.s * BAR_RADIUS, theme.panel)
     for (let i = 0; i < ACTIONS.length; i++) {
       const cx = m.actionX + m.s * (PAD + tokens.space[2]) + i * m.actionSlot + m.actionSlot / 2
       const cy = m.actionY + m.actionH / 2
-      drawAction(ctx, i, cx, cy, scaled(tokens.space[5], m.s), ICON)
+      drawAction(ctx, i, cx, cy, scaled(tokens.space[5], m.s), theme.text1)
     }
     ctx.restore()
   }
 
-  fillPanel(ctx, m.barX, m.barY, m.barW, m.barH, m.s * BAR_RADIUS)
+  fillPanel(ctx, m.barX, m.barY, m.barW, m.barH, m.s * BAR_RADIUS, theme.panel)
 
   let x = m.barX + m.s * PAD
   for (let i = 0; i < TOOLS.length; i++) {
@@ -195,7 +194,7 @@ export function drawTldrawToolbar(
       ctx.fillStyle = BLUE
       ctx.fill()
     }
-    const color = i === active ? ON_BLUE : i === 0 ? SELECT_ICON : ICON
+    const color = i === active ? ON_BLUE : i === 0 ? theme.text0 : theme.text1
     drawParts(ctx, i, x + slot / 2, m.barY + m.barH / 2, m.s * TOOLS[i].icon, color, tool, geo)
     x += slot
   }
@@ -276,7 +275,7 @@ function drawParts(
   ctx.restore()
 }
 
-function fillPanel(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+function fillPanel(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number, panel: string) {
   const s = h / BAR_H
   const layers = shadowLayers(tokens.shadow[2])
   for (const layer of layers) {
@@ -287,12 +286,12 @@ function fillPanel(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
     ctx.shadowOffsetY = scaled(layer.offsetY, s)
     ctx.shadowBlur = scaled(layer.blur, s)
     roundRect(ctx, x, y, w, h, r)
-    ctx.fillStyle = PANEL
+    ctx.fillStyle = panel
     ctx.fill()
     ctx.restore()
   }
   roundRect(ctx, x, y, w, h, r)
-  ctx.fillStyle = PANEL
+  ctx.fillStyle = panel
   ctx.fill()
   const inset = layers.find((layer) => layer.inset)
   if (inset) {

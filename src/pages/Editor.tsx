@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useLocation, useParams } from 'react-router-dom'
 import { ColorPalette, DirectionIcon, Field, Section, Segmented, ShapeIcon, Slider } from '../components/controls'
 import { TldrawLogo } from '../components/TldrawLogo'
 import { ExportDialog } from '../components/ExportDialog'
@@ -7,7 +7,7 @@ import { Stage } from '../components/Stage'
 import { hexToRgb } from '../lib/color'
 import { getLogo, getProject, putLogo, updateProject } from '../lib/db'
 import { canExportVideo, renderThumbnail } from '../lib/export'
-import { ACCEPTED_TYPES, isAcceptedFile, logoPalettes, NEUTRAL_PALETTES, lowContrastShare, prepareLogo, type PreparedLogo } from '../lib/logo'
+import { ACCEPTED_TYPES, isAcceptedFile, logoPalettes, NEUTRAL_PALETTES, lowContrastShare, prepareLogo, themeForLogo, type PreparedLogo } from '../lib/logo'
 import { penFontFamily } from '../lib/penFonts'
 import { loadSampleLogo, SAMPLE_LOGOS } from '../lib/samples'
 import {
@@ -27,8 +27,10 @@ import {
   PEN_CAPTIONS,
   type Format,
   type Palette,
+  themeOf,
   type ProjectRecord,
   type Settings,
+  type ThemeId,
 } from '../lib/types'
 
 const DEFAULT_FORMAT_IDS = ['square', 'vertical', 'landscape']
@@ -37,8 +39,11 @@ const MORE_FORMATS = FORMATS.filter((f) => !DEFAULT_FORMAT_IDS.includes(f.id))
 
 type SaveState = 'saved' | 'saving' | 'error'
 
+type EditorLocationState = { lightLogoNote?: boolean }
+
 export function Editor() {
   const { id } = useParams<{ id: string }>()
+  const location = useLocation()
   const [project, setProject] = useState<ProjectRecord | null>(null)
   const [notFound, setNotFound] = useState(false)
   const [settings, setSettings] = useState<Settings | null>(null)
@@ -52,6 +57,10 @@ export function Editor() {
   const [replacing, setReplacing] = useState(false)
   const [sizesOpen, setSizesOpen] = useState(false)
   const [arrange, setArrange] = useState(0)
+  const [lightNote, setLightNote] = useState(
+    () => (location.state as EditorLocationState | null)?.lightLogoNote === true,
+  )
+  const [lightWarning, setLightWarning] = useState(false)
   // Which export size the stage is showing. Preview-only — not part of the saved project.
   const [previewId, setPreviewId] = useState<string | null>(null)
   const customInputRef = useRef<HTMLInputElement>(null)
@@ -141,6 +150,8 @@ export function Editor() {
         setLogoName(file.name)
         setLogoVersion((v) => v + 1)
         setReplacing(false)
+        setLightNote(themeForLogo(prepared.image) === 'dark')
+        setLightWarning(false)
         setSettings((s) => (s ? withLogoColors(s, prepared) : s))
       } catch (e) {
         setLogoError((e as Error).message)
@@ -287,6 +298,35 @@ export function Editor() {
             {logo?.isOpaque && (
               <p className="notice">
                 This image has a solid background. A transparent PNG or SVG will look much better.
+              </p>
+            )}
+            {lightNote && (
+              <p className="theme-note">
+                <span>Light logo detected, so we switched to dark mode.</span>
+                <button type="button" aria-label="Dismiss" onClick={() => setLightNote(false)}>
+                  ×
+                </button>
+              </p>
+            )}
+          </Section>
+
+          <Section title="Background">
+            <Segmented
+              label="Background"
+              value={themeOf(settings.theme)}
+              options={[
+                { value: 'light', label: 'Light' },
+                { value: 'dark', label: 'Dark' },
+              ]}
+              onChange={(theme: ThemeId) => {
+                setLightNote(false)
+                setLightWarning(theme === 'light' && !!logo && themeForLogo(logo.image) === 'dark')
+                update('theme', theme)
+              }}
+            />
+            {lightWarning && (
+              <p className="notice" role="status">
+                This logo is white, so dark is a better background.
               </p>
             )}
           </Section>
@@ -679,5 +719,11 @@ function withLogoColors(settings: Settings, logo: PreparedLogo): Settings {
   const readable = (p: Palette) =>
     Math.max(lowContrastShare(logo, hexToRgb(p.bgColor)), lowContrastShare(logo, hexToRgb(p.bgColor2))) < 0.2
   const palette = candidates.find(readable) ?? candidates[0]
-  return { ...settings, bgColor: palette.bgColor, bgColor2: palette.bgColor2, accentColor: palette.accentColor }
+  return {
+    ...settings,
+    bgColor: palette.bgColor,
+    bgColor2: palette.bgColor2,
+    accentColor: palette.accentColor,
+    theme: themeForLogo(logo.image),
+  }
 }

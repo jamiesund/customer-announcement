@@ -2,7 +2,8 @@ import { renderArrowFrame, rollArrowSeed, whenBadgeReady } from './arrowFrame'
 import type { PreparedLogo } from './logo'
 import { whenPenFontsReady } from './penFonts'
 import { renderPenFrame } from './penFrame'
-import { LOOP_SECONDS, type AnimationStyle, type Settings } from './types'
+import { themes } from './tokens'
+import { LOOP_SECONDS, themeOf, type AnimationStyle, type Settings } from './types'
 import { renderWallFrame, whenWallReady } from './wallFrame'
 
 /**
@@ -19,15 +20,16 @@ export function renderFrame(
   logo: PreparedLogo | null,
   arrowSeed = 1,
 ) {
+  const theme = themes[themeOf(s.theme)]
   if (s.style === 'arrows') {
-    renderArrowFrame(ctx, W, H, phase, s, logo, arrowSeed)
+    renderArrowFrame(ctx, W, H, phase, s, logo, theme, arrowSeed)
     return
   }
   if (s.style === 'wall') {
-    renderWallFrame(ctx, W, H, phase, s, logo)
+    renderWallFrame(ctx, W, H, phase, s, logo, theme)
     return
   }
-  renderPenFrame(ctx, W, H, phase, s, logo)
+  renderPenFrame(ctx, W, H, phase, s, logo, theme)
 }
 
 export { rollArrowSeed }

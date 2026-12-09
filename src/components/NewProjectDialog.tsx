@@ -10,6 +10,7 @@ import {
   lowContrastShare,
   NEUTRAL_PALETTES,
   prepareLogo,
+  themeForLogo,
   type PreparedLogo,
 } from '../lib/logo'
 import { loadSampleLogo, SAMPLE_LOGOS } from '../lib/samples'
@@ -83,7 +84,7 @@ export function NewProjectDialog({
       } else if (template) {
         await updateProject(project.id, { settings })
       }
-      navigate(`/p/${project.id}`)
+      navigate(`/p/${project.id}`, { state: { lightLogoNote: settings.theme === 'dark' } })
     } catch (e) {
       setError((e as Error).message)
       setBusy(false)
@@ -189,5 +190,6 @@ function withLogoColors(settings: Settings, logo: PreparedLogo): Settings {
     bgColor: palette.bgColor,
     bgColor2: palette.bgColor2,
     accentColor: palette.accentColor,
+    theme: themeForLogo(logo.image),
   }
 }

@@ -1,7 +1,7 @@
 /**
- * tldraw SDK light-theme tokens. This module is the only place these values
- * are written down. CSS variables are generated from it in main.tsx, and canvas
- * code reads the numbers directly.
+ * tldraw SDK tokens. This module is the only place these values are written
+ * down. CSS variables are generated from the light theme in main.tsx. The video
+ * canvas reads `themes` for the active light or dark background.
  *
  * `space`, `radius`, `font.size`, and `dot` are pixel amounts as numbers.
  */
@@ -99,6 +99,57 @@ export const tokens = {
     ring: 1.5,
   },
 } as const
+
+export type ThemeId = 'light' | 'dark'
+
+/**
+ * Colours the video canvas paints. Light values are the SDK tokens above.
+ * Dark values are tldraw's dark theme. Frame cards use panel in the dark
+ * theme. Their border uses divider. Toolbar icons use text-0 in the dark
+ * theme, the nearest given text colour.
+ */
+export interface ThemeColors {
+  background: string
+  low: string
+  panel: string
+  card: string
+  cardBorder: string
+  label: string
+  text0: string
+  text1: string
+  ink: string
+  cursorEdge: string
+  cursorInk: string
+}
+
+export const themes: Record<ThemeId, ThemeColors> = {
+  light: {
+    background: tokens.color.background,
+    low: tokens.color.low,
+    panel: tokens.color.panel,
+    card: tokens.color.panelContrast,
+    cardBorder: tokens.color.lowBorder,
+    label: tokens.color.text3,
+    text0: tokens.color.text0,
+    text1: tokens.color.text1,
+    ink: tokens.shape.black,
+    cursorEdge: tokens.color.panelContrast,
+    cursorInk: tokens.shape.black,
+  },
+  dark: {
+    background: '#101011',
+    low: '#1a1a1c',
+    panel: '#202025',
+    card: '#202025',
+    cardBorder: '#33333d',
+    label: '#bdc0c2',
+    text0: '#f1eeee',
+    text1: '#f1eeee',
+    ink: tokens.color.onPrimary,
+    cursorEdge: '#f1eeee',
+    cursorInk: '#101011',
+  },
+}
 
 export type ShadowLayer = {
   inset: boolean

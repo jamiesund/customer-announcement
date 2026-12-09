@@ -1,5 +1,8 @@
 import { contrastRatio, hexToRgb, luminance, mix, rgbToHex, saturation, type RGB } from './color'
-import type { Palette } from './types'
+import type { Palette, ThemeId } from './types'
+
+/** A logo at least this bright is treated as light, and the canvas switches to dark. */
+const LIGHT_LOGO = 0.8
 
 /** Longest side of the rasterised logo. Large enough to stay crisp at 1920px output. */
 const MAX_RASTER = 2048
@@ -194,6 +197,60 @@ function colorDistance(a: string, b: string): number {
   const ca = hexToRgb(a)
   const cb = hexToRgb(b)
   return Math.hypot(ca[0] - cb[0], ca[1] - cb[1], ca[2] - cb[2])
+}
+
+/**
+ * Average relative luminance (0–1) of the visible logo.
+ * Drawn into a 64×64 canvas. Pixels with alpha under 0.1 are ignored.
+ */
+export function getLogoLuminance(image: CanvasImageSource): number {
+  const size = 64
+  const canvas = document.createElement('canvas')
+  canvas.width = size
+  canvas.height = size
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })!
+  ctx.drawImage(image, 0, 0, size, size)
+  const { data } = ctx.getImageData(0, 0, size, size)
+  let sum = 0
+  let count = 0
+  for (let i = 0; i < data.length; i += 4) {
+    const alpha = data[i + 3] / 255
+    if (alpha < 0.1) continue
+    sum += luminance([data[i], data[i + 1], data[i + 2]])
+    count++
+  }
+  return count ? sum / count : 0
+}
+
+export function themeForLogo(image: CanvasImageSource): ThemeId {
+  return getLogoLuminance(image) >= LIGHT_LOGO ? 'dark' : 'light'
+}
+
+/**
+ * A white copy of a dark mark. Near-white plates (a logo sat on a white box)
+ * are dropped so only the ink remains.
+ */
+export function whiteInk(image: CanvasImageSource, width: number, height: number): HTMLCanvasElement {
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.max(1, Math.round(width))
+  canvas.height = Math.max(1, Math.round(height))
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })!
+  ctx.drawImage(image, 0, 0, canvas.width, canvas.height)
+  const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height)
+  const data = pixels.data
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] < 8) continue
+    const lum = (data[i] * 0.2126 + data[i + 1] * 0.7152 + data[i + 2] * 0.0722) / 255
+    if (lum > 0.92) {
+      data[i + 3] = 0
+      continue
+    }
+    data[i] = 255
+    data[i + 1] = 255
+    data[i + 2] = 255
+  }
+  ctx.putImageData(pixels, 0, 0)
+  return canvas
 }
 
 /** Used when a logo has no clear brand colour (e.g. black, white or grey only). */

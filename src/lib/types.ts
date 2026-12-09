@@ -1,4 +1,6 @@
-import { tokens } from './tokens'
+import { tokens, type ThemeId } from './tokens'
+
+export type { ThemeId }
 
 export const LOOP_SECONDS = 8
 export const FPS = 30
@@ -71,6 +73,10 @@ export function wallSeedOf(value: number | undefined): number {
 
 export type IntroWhen = 'before' | 'after'
 
+export function themeOf(value: unknown): ThemeId {
+  return value === 'dark' ? 'dark' : 'light'
+}
+
 /** Frames direction. Centre zooms into the grid. Diagonal travels bottom-left to top-right. Horizontal travels a row. */
 export type WallMotion = 'centre' | 'diagonal' | 'horizontal'
 
@@ -106,6 +112,8 @@ export function isPenPreset(text: string): boolean {
 export interface Settings {
   /** Logo size relative to the short side of the frame, 0.2 – 0.6 */
   logoScale: number
+  /** Canvas theme. Light unless a light logo, or the Background control, says otherwise. */
+  theme: ThemeId
   /** Background colours are picked automatically from the logo. */
   bgColor: string
   bgColor2: string
@@ -165,6 +173,7 @@ export interface Palette {
 
 export const DEFAULT_SETTINGS: Settings = {
   logoScale: 0.4,
+  theme: 'light',
   bgColor: '#f7f7f5',
   bgColor2: '#e6e6e1',
   accentColor: '#3a3a3c',
