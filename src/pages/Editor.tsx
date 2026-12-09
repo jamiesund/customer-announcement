@@ -16,7 +16,6 @@ import {
   FORMATS,
   arrowCountOf,
   captionFontOf,
-  getFormat,
   shapeColorOf,
   shapeOf,
   introWhenOf,
@@ -36,6 +35,8 @@ import {
 const DEFAULT_FORMAT_IDS = ['square', 'vertical', 'landscape']
 const DEFAULT_FORMATS = DEFAULT_FORMAT_IDS.map((id) => FORMATS.find((f) => f.id === id)!)
 const MORE_FORMATS = FORMATS.filter((f) => !DEFAULT_FORMAT_IDS.includes(f.id))
+/** Preview tabs. The small 16:9 is an export size only. */
+const STAGE_FORMATS = FORMATS.filter((f) => f.id !== 'landscape-hd')
 
 type SaveState = 'saved' | 'saving' | 'error'
 
@@ -55,7 +56,18 @@ export function Editor() {
   const [exporting, setExporting] = useState(false)
   const [dragOver, setDragOver] = useState(false)
   const [replacing, setReplacing] = useState(false)
-  const [sizesOpen, setSizesOpen] = useState(false)
+  const [exportOpen, setExportOpen] = useState(false)
+  const [moreOpen, setMoreOpen] = useState(false)
+  const exportRef = useRef<HTMLDivElement>(null)
+  const moreSelected = MORE_FORMATS.some((f) => settings?.formats.includes(f.id))
+
+  useEffect(() => {
+    if (moreSelected) setMoreOpen(true)
+  }, [moreSelected])
+
+  useEffect(() => {
+    if (!exportOpen && !moreSelected) setMoreOpen(false)
+  }, [exportOpen, moreSelected])
   const [arrange, setArrange] = useState(0)
   const [lightNote, setLightNote] = useState(
     () => (location.state as EditorLocationState | null)?.lightLogoNote === true,
@@ -131,6 +143,22 @@ export function Editor() {
 
   useEffect(() => () => pendingSave.current?.(), [])
 
+  useEffect(() => {
+    if (!exportOpen) return
+    const onPointer = (e: PointerEvent) => {
+      if (!exportRef.current?.contains(e.target as Node)) setExportOpen(false)
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setExportOpen(false)
+    }
+    window.addEventListener('pointerdown', onPointer)
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('pointerdown', onPointer)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [exportOpen])
+
   const update = useCallback(<K extends keyof Settings>(key: K, value: Settings[K]) => {
     setSettings((s) => (s ? { ...s, [key]: value } : s))
   }, [])
@@ -187,13 +215,15 @@ export function Editor() {
   if (!project || !settings) return null
 
   const selectedFormats = FORMATS.filter((f) => settings.formats.includes(f.id))
-  const hasLandscapePreview = selectedFormats.some((f) => f.id === 'landscape')
-  const previewFormats = selectedFormats.filter((f) => f.id !== 'landscape-hd' || !hasLandscapePreview)
-  const previewFormat =
-    previewFormats.find((f) => f.id === previewId) ??
-    (previewId === 'landscape-hd' ? previewFormats.find((f) => f.id === 'landscape') : undefined) ??
-    previewFormats[0] ??
-    getFormat('square')
+  const exportCount = selectedFormats.length
+  const exportLabel = `Export ${exportCount} ${exportCount === 1 ? 'video' : 'videos'}`
+  const stagePreviewId = previewId === 'landscape-hd' ? 'landscape' : previewId
+  const previewFormat = STAGE_FORMATS.find((f) => f.id === stagePreviewId) ?? STAGE_FORMATS[0]
+
+  const formats = settings.formats
+  function toggleFormat(id: string) {
+    update('formats', formats.includes(id) ? formats.filter((x) => x !== id) : [...formats, id])
+  }
 
   const exportSupported = canExportVideo()
 
@@ -480,107 +510,100 @@ export function Editor() {
             </Section>}
 
           </div>
-          <div className="sidebar-footer">
-            {selectedFormats.length > 0 && (
-              <button
-                type="button"
-                className={`selected-formats-clip${sizesOpen ? '' : ' open'}`}
-                aria-expanded={sizesOpen}
-                aria-controls="export-sizes"
-                aria-label="Show export sizes"
-                inert={sizesOpen}
-                aria-hidden={sizesOpen}
-                onClick={() => setSizesOpen((open) => !open)}
-              >
-                <span className="selected-formats">
-                  <SelectedFormatRows formats={selectedFormats} />
-                </span>
-              </button>
-            )}
-            <div className={`sizes-tray-clip${sizesOpen ? ' open' : ''}`}>
-              <div className="sizes-tray" inert={!sizesOpen} aria-hidden={!sizesOpen}>
-                <div className="sizes-tray-body" id="export-sizes">
-                <Section title="Export sizes">
-                  <div className="formats">
-                    <p className="format-group">Defaults</p>
-                    {DEFAULT_FORMATS.map((f) => (
-                      <FormatOption
-                        key={f.id}
-                        format={f}
-                        checked={settings.formats.includes(f.id)}
-                        onChange={() =>
-                          update(
-                            'formats',
-                            settings.formats.includes(f.id) ? settings.formats.filter((x) => x !== f.id) : [...settings.formats, f.id],
-                          )
-                        }
-                      />
-                    ))}
-                    <p className="format-group">More</p>
-                    {MORE_FORMATS.map((f) => (
-                      <FormatOption
-                        key={f.id}
-                        format={f}
-                        checked={settings.formats.includes(f.id)}
-                        onChange={() =>
-                          update(
-                            'formats',
-                            settings.formats.includes(f.id) ? settings.formats.filter((x) => x !== f.id) : [...settings.formats, f.id],
-                          )
-                        }
-                      />
-                    ))}
-                  </div>
-                  {!exportSupported && (
-                    <p className="notice">Video export needs a recent version of Chrome, Edge or Safari.</p>
-                  )}
-                </Section>
-                </div>
-              </div>
-            </div>
-            <div className="sidebar-footer-actions">
-              <button
-                className="button primary"
-                disabled={!logo || selectedFormats.length === 0 || !exportSupported}
-                title={!exportSupported ? 'Video export needs a recent version of Chrome, Edge or Safari' : undefined}
-                onClick={() => setExporting(true)}
-              >
-                Export {selectedFormats.length > 1 ? `${selectedFormats.length} videos` : 'video'}
-              </button>
-              <button
-                className="button sizes-toggle"
-                aria-expanded={sizesOpen}
-                aria-controls="export-sizes"
-                aria-label={sizesOpen ? 'Hide export sizes' : 'Show export sizes'}
-                onClick={() => setSizesOpen((open) => !open)}
-              >
-                <ChevronIcon />
-              </button>
-            </div>
-          </div>
         </aside>
 
         <main className="editor-main">
-          <Stage settings={settings} logo={logo} format={previewFormat} arrange={arrange} onDropFile={handleFile}>
-            <div className="format-switcher">
-              <div className="format-tabs" role="tablist">
-                {previewFormats.length === 0 ? (
-                  <span className="muted small">Select an export size to preview it</span>
-                ) : (
-                  previewFormats.map((f) => (
+          <Stage
+            settings={settings}
+            logo={logo}
+            format={previewFormat}
+            arrange={arrange}
+            onDropFile={handleFile}
+            corner={
+              <div className="export-anchor" ref={exportRef}>
+                <button
+                  type="button"
+                  className="button primary export-toggle"
+                  aria-expanded={exportOpen}
+                  aria-haspopup="true"
+                  aria-controls="export-sizes"
+                  onClick={() => setExportOpen((open) => !open)}
+                >
+                  Export
+                  <ChevronIcon />
+                </button>
+                {exportOpen && (
+                  <div className="export-menu" id="export-sizes">
+                    <div className="formats">
+                      <div className="most-used">
+                        <p className="format-group field-label">Most used</p>
+                        {DEFAULT_FORMATS.map((f) => (
+                          <FormatOption
+                            key={f.id}
+                            format={f}
+                            checked={settings.formats.includes(f.id)}
+                            onChange={() => toggleFormat(f.id)}
+                          />
+                        ))}
+                      </div>
+                      <div className="more-accordion">
+                        <button
+                          type="button"
+                          className="format-group field-label more-toggle"
+                          aria-expanded={moreOpen}
+                          aria-controls="export-more"
+                          onClick={() => setMoreOpen((open) => !open)}
+                        >
+                          More
+                          <ChevronIcon />
+                        </button>
+                        {moreOpen && (
+                          <div id="export-more">
+                            {MORE_FORMATS.map((f) => (
+                              <FormatOption
+                                key={f.id}
+                                format={f}
+                                checked={settings.formats.includes(f.id)}
+                                onChange={() => toggleFormat(f.id)}
+                              />
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                    {!exportSupported && (
+                      <p className="notice">Video export needs a recent version of Chrome, Edge or Safari.</p>
+                    )}
                     <button
-                      key={f.id}
-                      role="tab"
-                      aria-selected={f.id === previewFormat.id}
-                      className={f.id === previewFormat.id ? 'active' : ''}
-                      onClick={() => setPreviewId(f.id)}
+                      type="button"
+                      className="button primary"
+                      disabled={!logo || exportCount === 0 || !exportSupported}
+                      title={!exportSupported ? 'Video export needs a recent version of Chrome, Edge or Safari' : undefined}
+                      onClick={() => {
+                        setExportOpen(false)
+                        setExporting(true)
+                      }}
                     >
-                      <RatioIcon w={f.width} h={f.height} />
-                      {f.ratio}
+                      {exportLabel}
                     </button>
-                  ))
+                  </div>
                 )}
               </div>
+            }
+          >
+            <div className="segmented format-tabs" role="tablist" aria-label="Preview size">
+              {STAGE_FORMATS.map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={f.id === previewFormat.id}
+                  className={f.id === previewFormat.id ? 'active' : ''}
+                  onClick={() => setPreviewId(f.id)}
+                >
+                  {f.ratio}
+                </button>
+              ))}
             </div>
           </Stage>
         </main>
@@ -616,74 +639,22 @@ function ShuffleIcon() {
 function ChevronIcon() {
   return (
     <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden>
-      <path d="M3 9l4-4 4 4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M3 5l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
-  )
-}
-
-function SelectedFormatRows({ formats }: { formats: Format[] }) {
-  const full = formats.find((f) => f.id === 'landscape')
-  const small = formats.find((f) => f.id === 'landscape-hd')
-  let landscapeShown = false
-
-  return formats.map((f) => {
-    if (f.id !== 'landscape' && f.id !== 'landscape-hd') {
-      return <SelectedFormatRow key={f.id} format={f} />
-    }
-    if (landscapeShown) return null
-    landscapeShown = true
-    if (full && small) {
-      return (
-        <span key="landscape" className="selected-format-group">
-          <SelectedFormatRow format={full} />
-          <span className="selected-format-sub">small</span>
-        </span>
-      )
-    }
-    if (small) {
-      return <SelectedFormatRow key={small.id} format={small} label={getFormat('landscape').label} detail="small" />
-    }
-    return <SelectedFormatRow key={full!.id} format={full!} />
-  })
-}
-
-function SelectedFormatRow({ format, label = format.label, detail }: { format: Format; label?: string; detail?: string }) {
-  return (
-    <span className="selected-format">
-      <RatioIcon w={format.width} h={format.height} />
-      <span className="selected-format-label">
-        {format.ratio}
-        {detail && <span className="selected-format-detail">{detail}</span>}
-      </span>
-      <span className="muted">{label}</span>
-    </span>
   )
 }
 
 function FormatOption({ format, checked, onChange }: { format: Format; checked: boolean; onChange: () => void }) {
   return (
     <label className={`format ${checked ? 'checked' : ''}`}>
-      <RatioIcon w={format.width} h={format.height} />
       <span className="format-text">
-        <span className="format-title">
-          {format.label} <span className="muted">{format.ratio}</span>
-        </span>
-        <span className="format-use">
-          {format.width}×{format.height}
+        <span className="format-title">{format.label}</span>
+        <span className="format-use field-label">
+          {format.ratio} · {format.width}×{format.height}
         </span>
       </span>
       <input type="checkbox" checked={checked} onChange={onChange} />
     </label>
-  )
-}
-
-function RatioIcon({ w, h }: { w: number; h: number }) {
-  const max = 16
-  const s = max / Math.max(w, h)
-  return (
-    <span className="ratio-icon" aria-hidden>
-      <span style={{ width: Math.round(w * s), height: Math.round(h * s) }} />
-    </span>
   )
 }
 

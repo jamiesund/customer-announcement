@@ -1,4 +1,4 @@
-import { scaled, shadowLayers, tokens, type ThemeColors } from './tokens'
+import { scaled, shadowLayers, themes, tokens, type ThemeColors } from './tokens'
 
 /** tldraw's toolbar, traced from the SDK icons (30×30 viewBox, 2px stroke). */
 
@@ -172,7 +172,7 @@ export function drawTldrawToolbar(
   if (actionsAlpha > 0.01) {
     ctx.save()
     ctx.globalAlpha = actionsAlpha
-    fillPanel(ctx, m.actionX, m.actionY, m.actionW, m.actionH, m.s * BAR_RADIUS, theme.panel)
+    fillPanel(ctx, m.actionX, m.actionY, m.actionW, m.actionH, m.s * BAR_RADIUS, theme)
     for (let i = 0; i < ACTIONS.length; i++) {
       const cx = m.actionX + m.s * (PAD + tokens.space[2]) + i * m.actionSlot + m.actionSlot / 2
       const cy = m.actionY + m.actionH / 2
@@ -181,7 +181,7 @@ export function drawTldrawToolbar(
     ctx.restore()
   }
 
-  fillPanel(ctx, m.barX, m.barY, m.barW, m.barH, m.s * BAR_RADIUS, theme.panel)
+  fillPanel(ctx, m.barX, m.barY, m.barW, m.barH, m.s * BAR_RADIUS, theme)
 
   let x = m.barX + m.s * PAD
   for (let i = 0; i < TOOLS.length; i++) {
@@ -275,7 +275,7 @@ function drawParts(
   ctx.restore()
 }
 
-function fillPanel(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number, panel: string) {
+function fillPanel(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number, theme: ThemeColors) {
   const s = h / BAR_H
   const layers = shadowLayers(tokens.shadow[2])
   for (const layer of layers) {
@@ -286,12 +286,12 @@ function fillPanel(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
     ctx.shadowOffsetY = scaled(layer.offsetY, s)
     ctx.shadowBlur = scaled(layer.blur, s)
     roundRect(ctx, x, y, w, h, r)
-    ctx.fillStyle = panel
+    ctx.fillStyle = theme.panel
     ctx.fill()
     ctx.restore()
   }
   roundRect(ctx, x, y, w, h, r)
-  ctx.fillStyle = panel
+  ctx.fillStyle = theme.panel
   ctx.fill()
   const inset = layers.find((layer) => layer.inset)
   if (inset) {
@@ -299,7 +299,8 @@ function fillPanel(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
     ctx.clip()
     // A clipped stroke shows half its width, so 2× the token spread is a 1px inset.
     ctx.lineWidth = scaled(inset.spread, s) * 2
-    ctx.strokeStyle = inset.color
+    // Dark panels use the same white edge at 10% opacity. No token is a 10% white.
+    ctx.strokeStyle = theme.panel === themes.dark.panel ? 'rgba(255, 255, 255, 0.1)' : inset.color
     ctx.stroke()
     ctx.restore()
   }
