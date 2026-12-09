@@ -1,9 +1,10 @@
 import badgeUrl from '../assets/made-with-tldraw.png'
 import type { PreparedLogo } from './logo'
 import { drawTldrawToolbar, toolbarBox } from './penToolbar'
+import { tokens } from './tokens'
 import { arrowCountOf, shapeColorOf, shapeOf, LOOP_SECONDS, type Settings, type ShapeKind } from './types'
 
-const CANVAS = '#F9FAFB'
+const CANVAS = tokens.color.background
 
 /** Official mark, 1024×341. */
 const BADGE_ASPECT = 1024 / 341

@@ -1,5 +1,6 @@
 import { getStroke } from 'perfect-freehand'
 import type { Pt } from './penTrace'
+import { tokens } from './tokens'
 
 /**
  * The draw tool's freehand settings: a filled stroke with simulated pressure,
@@ -15,7 +16,7 @@ const FREEHAND = {
 }
 
 /** tldraw's black shape ink. */
-export const PEN_INK = '#1d1d1d'
+export const PEN_INK = tokens.shape.black
 
 export function drawFreehand(ctx: CanvasRenderingContext2D, points: Pt[], size: number, complete: boolean) {
   const sampled = pace(points, size)

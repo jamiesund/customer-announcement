@@ -1,3 +1,5 @@
+import { scaled, shadowLayers, tokens } from './tokens'
+
 /** tldraw's toolbar, traced from the SDK icons (30×30 viewBox, 2px stroke). */
 
 export type PenTool = 'select' | 'pen' | 'text' | 'arrow' | 'heart' | 'star'
@@ -9,22 +11,22 @@ export interface ToolbarBox {
   scale: number
 }
 
-const PANEL = '#FCFCFC'
-const BLUE = '#3182ED'
-const ON_BLUE = '#F9FAFB'
-const ICON = '#2E2E2E'
-const SELECT_ICON = '#1C1C1C'
+const PANEL = tokens.color.panel
+const BLUE = tokens.color.primary
+const ON_BLUE = tokens.color.background
+const ICON = tokens.color.text1
+const SELECT_ICON = tokens.color.text0
 
 /** Design size of the bar. Everything else scales from this. */
-const BAR_H = 48
-const PAD = 2
-const SLOT = 44
-const MORE_SLOT = 40
-const BUTTON = 40
-const ICON_SIZE = 18
-const MORE_ICON_SIZE = 15
-const BAR_RADIUS = 11
-const BUTTON_RADIUS = 8
+const BAR_H = tokens.space.tool
+const PAD = tokens.space[1]
+const SLOT = tokens.space.control
+const MORE_SLOT = tokens.space.control
+const BUTTON = tokens.space.control
+const ICON_SIZE = tokens.space[5]
+const MORE_ICON_SIZE = tokens.font.size.md
+const BAR_RADIUS = tokens.radius[4]
+const BUTTON_RADIUS = tokens.radius.button
 
 type Part = { d: string; draw: 'stroke' | 'fill'; cap?: CanvasLineCap; join?: CanvasLineJoin; evenodd?: boolean }
 
@@ -173,9 +175,9 @@ export function drawTldrawToolbar(
     ctx.globalAlpha = actionsAlpha
     fillPanel(ctx, m.actionX, m.actionY, m.actionW, m.actionH, m.s * BAR_RADIUS)
     for (let i = 0; i < ACTIONS.length; i++) {
-      const cx = m.actionX + m.s * (PAD + 4) + i * m.actionSlot + m.actionSlot / 2
+      const cx = m.actionX + m.s * (PAD + tokens.space[2]) + i * m.actionSlot + m.actionSlot / 2
       const cy = m.actionY + m.actionH / 2
-      drawAction(ctx, i, cx, cy, m.s * 16, ICON)
+      drawAction(ctx, i, cx, cy, scaled(tokens.space[5], m.s), ICON)
     }
     ctx.restore()
   }
@@ -227,11 +229,11 @@ function metrics(W: number, H: number): Metrics {
   const barX = (W - barW) / 2
   const barY = H - margin - barH
 
-  const actionH = 32 * s
-  const actionSlot = 32 * s
-  const actionW = actionSlot * ACTIONS.length + 8 * s
-  const actionX = barX + 6 * s
-  const actionY = barY - actionH - 8 * s
+  const actionH = scaled(tokens.space[8], s)
+  const actionSlot = scaled(tokens.space[8], s)
+  const actionW = actionSlot * ACTIONS.length + scaled(tokens.space[3], s)
+  const actionX = barX + scaled(tokens.space[2], s)
+  const actionY = barY - actionH - scaled(tokens.space[3], s)
 
   return { s, barX, barY, barW, barH, button: BUTTON * s, actionX, actionY, actionW, actionH, actionSlot }
 }
@@ -276,16 +278,14 @@ function drawParts(
 
 function fillPanel(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   const s = h / BAR_H
-  const shadows: Array<[string, number, number]> = [
-    ['rgba(0, 0, 0, 0.161)', 0, 2 * s],
-    ['rgba(0, 0, 0, 0.239)', 2 * s, 3 * s],
-    ['rgba(0, 0, 0, 0.102)', 2 * s, 6 * s],
-  ]
-  for (const [color, offsetY, blur] of shadows) {
+  const layers = shadowLayers(tokens.shadow[2])
+  for (const layer of layers) {
+    if (layer.inset) continue
     ctx.save()
-    ctx.shadowColor = color
-    ctx.shadowOffsetY = offsetY
-    ctx.shadowBlur = blur
+    ctx.shadowColor = layer.color
+    ctx.shadowOffsetX = scaled(layer.offsetX, s)
+    ctx.shadowOffsetY = scaled(layer.offsetY, s)
+    ctx.shadowBlur = scaled(layer.blur, s)
     roundRect(ctx, x, y, w, h, r)
     ctx.fillStyle = PANEL
     ctx.fill()
@@ -294,12 +294,16 @@ function fillPanel(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
   roundRect(ctx, x, y, w, h, r)
   ctx.fillStyle = PANEL
   ctx.fill()
-  ctx.save()
-  ctx.clip()
-  ctx.lineWidth = 2 * s
-  ctx.strokeStyle = '#FFFFFF'
-  ctx.stroke()
-  ctx.restore()
+  const inset = layers.find((layer) => layer.inset)
+  if (inset) {
+    ctx.save()
+    ctx.clip()
+    // A clipped stroke shows half its width, so 2× the token spread is a 1px inset.
+    ctx.lineWidth = scaled(inset.spread, s) * 2
+    ctx.strokeStyle = inset.color
+    ctx.stroke()
+    ctx.restore()
+  }
 }
 
 function drawAction(ctx: CanvasRenderingContext2D, index: number, cx: number, cy: number, size: number, color: string) {

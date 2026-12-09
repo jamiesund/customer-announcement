@@ -4,9 +4,10 @@ import { PEN_INK, drawFreehand } from './penInk'
 import { cumulativeLengths, pointAlong, traceAlpha, type Pt } from './penTrace'
 import { penIntro } from './penText'
 import { drawTldrawToolbar, toolbarBox } from './penToolbar'
+import { shadowLayers, tokens } from './tokens'
 import { LOOP_SECONDS, captionFontOf, introWhenOf, type CaptionFont, type IntroWhen, type Settings } from './types'
 
-const CANVAS = '#F9FAFB'
+const CANVAS = tokens.color.background
 /** Seconds before the first action, so the opening matches the blank end of the loop. */
 const TYPE_LEAD = 0.16
 /** Seconds between the intro appearing and the pen, or between the filled logo and the intro. */
@@ -394,14 +395,14 @@ function drawCrosshair(ctx: CanvasRenderingContext2D, x: number, y: number, scal
   ctx.translate(x, y)
   ctx.scale(scale, scale)
   ctx.translate(-16, -16)
-  ctx.shadowColor = 'rgba(0, 0, 0, 0.5)'
+  ctx.shadowColor = shadowLayers(tokens.shadow[1])[0].color
   ctx.shadowOffsetX = 1
   ctx.shadowOffsetY = 1
   ctx.shadowBlur = 1.2
-  ctx.fillStyle = '#ffffff'
+  ctx.fillStyle = tokens.color.panelContrast
   ctx.fill(CROSS_HALO)
   ctx.shadowColor = 'transparent'
-  ctx.fillStyle = '#231f1f'
+  ctx.fillStyle = tokens.shape.black
   ctx.fill(CROSS_INK)
   ctx.restore()
 }

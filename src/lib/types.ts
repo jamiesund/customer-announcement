@@ -1,3 +1,5 @@
+import { tokens } from './tokens'
+
 export const LOOP_SECONDS = 8
 export const FPS = 30
 export const FRAME_COUNT = LOOP_SECONDS * FPS
@@ -12,18 +14,18 @@ export function shapeOf(value: string | undefined): ShapeKind {
 
 /** tldraw's shape palette, in the same order as the style panel. */
 export const SHAPE_PALETTE = [
-  { id: 'black', label: 'Black', hex: '#1D1D1D' },
-  { id: 'grey', label: 'Grey', hex: '#9FA8B2' },
-  { id: 'light-violet', label: 'Light violet', hex: '#E085F4' },
-  { id: 'violet', label: 'Violet', hex: '#AE3EC9' },
-  { id: 'blue', label: 'Blue', hex: '#4465E9' },
-  { id: 'light-blue', label: 'Light blue', hex: '#4BA1F1' },
-  { id: 'yellow', label: 'Yellow', hex: '#F1AC4B' },
-  { id: 'orange', label: 'Orange', hex: '#E16919' },
-  { id: 'green', label: 'Green', hex: '#099268' },
-  { id: 'light-green', label: 'Light green', hex: '#4CB05E' },
-  { id: 'light-red', label: 'Light red', hex: '#F87777' },
-  { id: 'red', label: 'Red', hex: '#E03131' },
+  { id: 'black', label: 'Black', hex: tokens.shape.black },
+  { id: 'grey', label: 'Grey', hex: tokens.shape.grey },
+  { id: 'light-violet', label: 'Light violet', hex: tokens.shape.lightViolet },
+  { id: 'violet', label: 'Violet', hex: tokens.shape.violet },
+  { id: 'blue', label: 'Blue', hex: tokens.shape.blue },
+  { id: 'light-blue', label: 'Light blue', hex: tokens.shape.lightBlue },
+  { id: 'yellow', label: 'Yellow', hex: tokens.shape.yellow },
+  { id: 'orange', label: 'Orange', hex: tokens.shape.orange },
+  { id: 'green', label: 'Green', hex: tokens.shape.green },
+  { id: 'light-green', label: 'Light green', hex: tokens.shape.lightGreen },
+  { id: 'light-red', label: 'Light red', hex: tokens.shape.lightRed },
+  { id: 'red', label: 'Red', hex: tokens.shape.red },
 ] as const
 
 export type ShapeColor = (typeof SHAPE_PALETTE)[number]['id']
