@@ -43,7 +43,12 @@ const T_ENTER = 2.85
 const T_DROP = 3.55
 const T_SETTLED = 3.8
 const T_CURSOR = 4.25
-const T_ZOOM_OUT = 6.8
+/** Pull-back starts after the close-up has held the finished logo. */
+const T_ZOOM_OUT = 5.9
+/** Wide wall has landed. Centre holds it until the loop joins. */
+const T_WIDE = 7.3
+/** Logo fades off the wide card so the loop opens on the empty frame. */
+const T_LOGO_FADE = 7.6
 /** Cells on a side of the repeating diagonal tile. Only the travel diagonal is blank. */
 const DIAG_SPAN = 5
 /** Short cruise so the loop joins with the empty card already in view, still moving up-right. */
@@ -169,7 +174,10 @@ void loadMarks()
  *   0.00–0.45  Centre holds the wide wall. Diagonal and Horizontal are already moving
  *   0.45–1.72  Centre eases onto the empty card
  *   1.94–3.34  Centre: the logo is dragged in slowly
- *   6.80–8.00  Centre zooms back out. The logo scales with the camera and drops once the wide shot has landed.
+ *   3.80–5.90  Centre holds the finished logo close up
+ *   5.90–7.30  Centre eases back out. The logo stays in its card and scales with the camera
+ *   7.30–8.00  Wide wall holds with the logo in its card. The logo fades out across
+ *              7.60–8.00, so t = 8 is the empty card, the same picture as t = 0
  *
  * Frames are 16:9, and square on the 1:1 export so the 5×5 fills that frame.
  * The wide shot is one 5×5 grid: 24 wall logos and the
@@ -283,16 +291,17 @@ function gridSlots(): Slot[] {
 }
 
 function zoomAt(t: number, zoomIn: number, zoomOut: number): number {
-  if (t <= T_ZOOM_IN || t >= 8) return zoomOut
+  if (t <= T_ZOOM_IN || t >= LOOP_SECONDS) return zoomOut
   if (t < T_CLOSE) {
     const inward = easeInOutCubic((t - T_ZOOM_IN) / (T_CLOSE - T_ZOOM_IN))
     if (inward > 0.999) return zoomIn
     return lerp(zoomOut, zoomIn, inward)
   }
   if (t <= T_ZOOM_OUT) return zoomIn
-  const back = easeInOutSine((t - T_ZOOM_OUT) / (8 - T_ZOOM_OUT))
-  // The last frames of the ease are already at rest. Snap so the encoded
-  // frame before the loop matches t = 0 exactly.
+  if (t >= T_WIDE) return zoomOut
+  const back = zoomOutProgress(t)
+  // The last frames of the ease are already at rest. Snap so the hold
+  // sits on the same wide shot the loop opens with.
   if (back > 0.999) return zoomOut
   return lerp(zoomIn, zoomOut, back)
 }
@@ -437,7 +446,7 @@ function beatsFor(when: IntroWhen): Beats {
 /**
  * Fades in across the drag and is solid the moment it lands. The rise is
  * delayed so the logo is still light while it is coming into frame.
- * Centre drops out once the wide shot has landed.
+ * Centre fades out across the end of the wide hold, so the card is empty at t = 8.
  */
 function customerOpacity(t: number, beats: Beats, motion: WallMotion): number {
   if (t < beats.enter) return 0
@@ -453,17 +462,18 @@ function customerOpacity(t: number, beats: Beats, motion: WallMotion): number {
 /** 0 when the pull-back starts, 1 when the wide shot has landed. Same ease as the camera. */
 function zoomOutProgress(t: number): number {
   if (t <= T_ZOOM_OUT) return 0
-  if (t >= 8) return 1
-  return easeInOutSine((t - T_ZOOM_OUT) / (8 - T_ZOOM_OUT))
+  if (t >= T_WIDE) return 1
+  return easeInOutSine((t - T_ZOOM_OUT) / (T_WIDE - T_ZOOM_OUT))
 }
 
 /**
- * Visible for the whole pull-back. Gone once the wide shot has landed.
- * 0.99 is the resting zoom: the last frames are already the full wall, and
- * t = 8 has to match t = 0, which has no customer logo.
+ * Stays solid through the pull-back and the start of the wide hold, then
+ * fades out. t = 8 is empty, matching the opening frame.
  */
 function departOpacity(t: number): number {
-  return zoomOutProgress(t) >= 0.99 ? 0 : 1
+  if (t <= T_LOGO_FADE) return 1
+  if (t >= LOOP_SECONDS) return 0
+  return 1 - easeInOutSine((t - T_LOGO_FADE) / (LOOP_SECONDS - T_LOGO_FADE))
 }
 
 function flightU(t: number, beats: Beats): number {
@@ -526,17 +536,17 @@ function frameIsTargeted(
 /**
  * Other marks stay at half strength until they are actually on screen, then
  * ease to full as the zoom settles on the wall. They ease back to half at
- * the start of the zoom-in, while the wall is still in frame. The customer
- * logo is drawn separately and stays solid.
+ * the start of the zoom-in, while the wall is still in frame, and return to
+ * full as the wide shot lands. The customer logo is drawn separately.
  */
 function wallMarkOpacity(t: number, motion: WallMotion): number {
   if (motion === 'horizontal' || motion === 'diagonal') return 1
   const downEnd = T_ZOOM_IN + 0.7
   const upStart = T_ZOOM_OUT + 0.2
-  if (t <= T_ZOOM_IN) return 1
+  if (t <= T_ZOOM_IN || t >= T_WIDE) return 1
   if (t < downEnd) return lerp(1, 0.5, easeInOutCubic((t - T_ZOOM_IN) / (downEnd - T_ZOOM_IN)))
   if (t <= upStart) return 0.5
-  const up = easeInOutCubic((t - upStart) / (8 - upStart))
+  const up = easeInOutCubic((t - upStart) / (T_WIDE - upStart))
   if (up > 0.999) return 1
   return lerp(0.5, 1, up)
 }
@@ -602,26 +612,6 @@ function pathBlank(col: number, row: number): boolean {
   return mod(col, DIAG_SPAN) === 0 && row === -col
 }
 
-/** Share of the logo rectangle that sits inside the frame. A thin sliver still looks like an empty card. */
-function logoShown(
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  camera: Camera,
-  W: number,
-  H: number,
-): number {
-  const left = camera.panX - W / (2 * camera.zoom)
-  const right = camera.panX + W / (2 * camera.zoom)
-  const top = camera.panY - H / (2 * camera.zoom)
-  const bottom = camera.panY + H / (2 * camera.zoom)
-  const overlapW = Math.min(x + w, right) - Math.max(x, left)
-  const overlapH = Math.min(y + h, bottom) - Math.max(y, top)
-  if (overlapW <= 0 || overlapH <= 0 || w <= 0 || h <= 0) return 0
-  return (overlapW * overlapH) / (w * h)
-}
-
 /** Repeating tile. The camera moves one diagonal period per loop, so the join is the next empty card still moving up-right. */
 function drawDiagonalField(
   ctx: CanvasRenderingContext2D,
@@ -650,41 +640,19 @@ function drawDiagonalField(
     for (let col = col0; col <= col1; col++) {
       const blank = pathBlank(col, row)
       const { x, y } = frameOrigin(col, row, box)
-      // A card with its logo off-screen reads as a second empty board. Draw it
-      // only when the logo itself is in frame. The landing card is the exception.
-      let fitted: { w: number; h: number } | null = null
-      let mark: Mark | null = null
-      if (!blank && placed.length > 0) {
-        const wrappedCol = mod(col, DIAG_SPAN)
-        const wrappedRow = mod(row, DIAG_SPAN)
-        const index =
-          wrappedCol === 0 && wrappedRow === 0 ? 0 : diagMarkIndex(wrappedCol, wrappedRow)
-        const candidate = placed[index]
-        if (candidate && index < placed.length) {
-          const next = fitByArea(candidate.width, candidate.height, box, LOGO_AREA)
-          if (next.w > 0) {
-            mark = candidate
-            fitted = next
-          }
-        }
-      }
-      const logoVisible =
-        fitted !== null &&
-        logoShown(
-          x + (box.frameW - fitted.w) / 2,
-          y + (box.frameH - fitted.h) / 2,
-          fitted.w,
-          fitted.h,
-          camera,
-          W,
-          H,
-        ) > 0.45
-      if (!blank && !logoVisible) continue
+      // Cards stay in the world. The camera pans across them, including the
+      // ones still crossing the edge.
       ctx.fillRect(x, y, box.frameW, box.frameH)
       ctx.strokeRect(x, y, box.frameW, box.frameH)
-      if (mark && fitted) {
-        ctx.drawImage(markSource(mark), x + (box.frameW - fitted.w) / 2, y + (box.frameH - fitted.h) / 2, fitted.w, fitted.h)
-      }
+      if (blank || placed.length === 0) continue
+      const wrappedCol = mod(col, DIAG_SPAN)
+      const wrappedRow = mod(row, DIAG_SPAN)
+      const index = wrappedCol === 0 && wrappedRow === 0 ? 0 : diagMarkIndex(wrappedCol, wrappedRow)
+      const mark = placed[index]
+      if (!mark || index >= placed.length) continue
+      const fitted = fitByArea(mark.width, mark.height, box, LOGO_AREA)
+      if (fitted.w <= 0) continue
+      ctx.drawImage(markSource(mark), x + (box.frameW - fitted.w) / 2, y + (box.frameH - fitted.h) / 2, fitted.w, fitted.h)
     }
   }
 
