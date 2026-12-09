@@ -218,6 +218,7 @@ export function Stage({
           max={LOOP_SECONDS}
           step={1 / 30}
           value={time}
+          style={{ ['--fill' as string]: `${(time / LOOP_SECONDS) * 100}%` }}
           onChange={(e) => {
             setPlaying(false)
             live.current.time = Number(e.target.value)

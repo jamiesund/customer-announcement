@@ -53,7 +53,8 @@ h3 {
 }
 
 button,
-input {
+input,
+select {
   font: inherit;
   color: inherit;
 }
@@ -171,6 +172,12 @@ input {
 
 .shuffle {
   width: 100%;
+  /* No space token is 6. */
+  gap: 6px;
+}
+
+.section-body > .segmented + .shuffle {
+  margin-top: calc(var(--tl-space-5) * -1);
 }
 
 .icon-button {
@@ -219,26 +226,72 @@ input {
   box-shadow: var(--tl-shadow-focus-ring);
 }
 
+.title-input:focus {
+  box-shadow: none;
+}
+
+.intro-text {
+  margin-top: var(--tl-space-3);
+  padding-left: var(--tl-space-3);
+  padding-right: var(--tl-space-3);
+}
+
+.intro-text:focus,
+select.input:focus {
+  box-shadow: none;
+  outline: none;
+}
+
+select.input {
+  appearance: none;
+  padding-right: var(--tl-space-8);
+  cursor: pointer;
+  /* Chevron stroke is text-3. A background SVG cannot read a CSS variable. */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%236E7477' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right var(--tl-space-4) center;
+  background-size: var(--tl-space-4) var(--tl-space-4);
+}
+
+select.input:hover {
+  background-color: var(--tl-color-low);
+}
+
 .presets {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--tl-space-2);
+  gap: var(--tl-space-3);
 }
 
 .presets button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tl-space-2);
   height: var(--tl-space-7);
-  padding: 0 var(--tl-space-4);
+  /* 1px lowers the label so the ink sits level. No space token is 1. */
+  padding: 1px var(--tl-space-4) 0;
   border-radius: 999px;
   border: 1px solid var(--border-strong);
   background: var(--surface);
+  color: var(--text);
   cursor: pointer;
   font-size: var(--tl-font-size-sm);
 }
 
+.presets button svg {
+  width: var(--tl-space-4);
+  height: var(--tl-space-4);
+}
+
+.preset-add svg {
+  /* 1px raises the plus onto the label. No space token is 1. */
+  transform: translateY(-1px);
+}
+
 .presets button.active {
-  background: var(--text);
-  border-color: var(--text);
-  color: var(--surface);
+  background: var(--tl-color-low);
+  border-color: var(--border-strong);
+  color: var(--text);
 }
 
 :focus-visible {
@@ -314,6 +367,9 @@ input {
   font-weight: var(--tl-font-weight-semibold);
   font-size: var(--tl-font-size-md);
   outline: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .tldraw-logo {
@@ -336,9 +392,19 @@ input {
 }
 
 .save-state {
+  display: grid;
+  justify-items: end;
   font-size: var(--tl-font-size-sm);
   color: var(--text-muted);
   white-space: nowrap;
+}
+
+.save-state > span {
+  grid-area: 1 / 1;
+}
+
+.save-state > .is-hidden {
+  visibility: hidden;
 }
 
 .save-state.error {
@@ -924,11 +990,13 @@ input {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: var(--tl-space-1);
+  gap: var(--tl-space-3);
   width: 100%;
-  height: 88px;
-  padding: var(--tl-space-3) var(--tl-space-5);
-  border: 1px dashed var(--border-strong);
+  /* 2× the 103px drop zone. No space token is near 206. */
+  min-height: 206px;
+  height: auto;
+  padding: var(--tl-space-5);
+  border: 1px solid var(--border-strong);
   border-radius: var(--tl-radius-button);
   background: var(--tl-color-background);
   cursor: pointer;
@@ -974,9 +1042,9 @@ form .field + .field {
 
 .editor .button,
 .editor .icon-button,
-.editor .logo-drop,
 .editor .segmented,
-.editor .segmented button {
+.editor .segmented button,
+.editor .segmented-thumb {
   border-radius: 999px;
 }
 
@@ -1008,6 +1076,49 @@ form .field + .field {
   flex-shrink: 0;
 }
 
+.editor-bar .title-input {
+  flex: 1;
+  width: auto;
+}
+
+.editor-bar-end {
+  display: flex;
+  align-items: center;
+  gap: var(--tl-space-4);
+  flex-shrink: 0;
+}
+
+.editor-menu .icon-button {
+  border-radius: var(--tl-radius-2);
+}
+
+.editor-menu .icon-button:active,
+.editor-menu .icon-button[aria-expanded='true'] {
+  background: var(--tl-color-low);
+  color: var(--text);
+}
+
+.editor-menu {
+  position: relative;
+}
+
+.editor-menu .menu {
+  top: calc(100% + var(--tl-space-2) + var(--tl-space-1));
+  bottom: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--tl-space-2);
+  padding: var(--tl-space-3);
+  /* Pill radius of a 28px row, plus the 8px padding and the 1px border. */
+  border-radius: calc(var(--tl-space-7) / 2 + var(--tl-space-3) + 1px);
+}
+
+.editor-menu .menu button {
+  height: var(--tl-space-7);
+  padding: 0 var(--tl-space-4);
+  border-radius: 999px;
+}
+
 .editor-brand {
   display: flex;
   align-items: center;
@@ -1020,6 +1131,35 @@ form .field + .field {
   letter-spacing: -0.01em;
 }
 
+.editor-brand-icon {
+  position: relative;
+  display: flex;
+  width: var(--tl-space-7);
+  height: var(--tl-space-7);
+}
+
+.editor-brand-back {
+  display: block;
+  position: absolute;
+  /* Covers the t inside the mark and leaves the rounded black edge. */
+  top: var(--tl-space-2);
+  left: var(--tl-space-2);
+  width: var(--tl-space-6);
+  height: var(--tl-space-6);
+  padding: var(--tl-space-1);
+  box-sizing: border-box;
+  border-radius: var(--tl-radius-0);
+  background: var(--tl-color-text-0);
+  color: var(--tl-color-on-primary);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.editor-brand:hover .editor-brand-back {
+  opacity: 1;
+}
+
 .sidebar-scroll {
   flex: 1;
   min-height: 0;
@@ -1028,10 +1168,6 @@ form .field + .field {
   flex-direction: column;
   gap: var(--tl-space-4);
   padding: var(--tl-space-5);
-}
-
-.sidebar-scroll > .title-input {
-  flex-shrink: 0;
 }
 
 .sidebar-scroll > .section {
@@ -1062,20 +1198,20 @@ form .field + .field {
 
 .section-header h3 {
   margin: 0;
-  font-size: var(--tl-font-size-md);
+  font-size: var(--tl-font-size-base);
   font-weight: var(--tl-font-weight-semibold);
 }
 
 .section-body {
   display: flex;
   flex-direction: column;
-  gap: var(--tl-space-5);
+  gap: var(--tl-space-7);
 }
 
 .field {
   display: flex;
   flex-direction: column;
-  gap: var(--tl-space-2);
+  gap: var(--tl-space-3);
 }
 
 .field-label {
@@ -1090,13 +1226,34 @@ form .field + .field {
 }
 
 .segmented {
+  position: relative;
   display: flex;
   padding: var(--tl-space-1);
   background: var(--tl-color-low);
   border-radius: var(--tl-radius-2);
 }
 
+.segmented-thumb {
+  position: absolute;
+  z-index: 0;
+  top: 0;
+  left: 0;
+  border-radius: var(--tl-radius-1);
+  background: var(--surface);
+  box-shadow: var(--tl-shadow-1);
+  pointer-events: none;
+}
+
+.segmented-thumb.ready {
+  transition:
+    transform 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    width 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    height 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 .segmented button {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1110,6 +1267,10 @@ form .field + .field {
   color: var(--text-muted);
 }
 
+.segmented:not(.format-tabs) button:not(:has(svg)) {
+  padding-top: var(--tl-space-1);
+}
+
 .shape-icon {
   display: block;
   width: var(--tl-space-5);
@@ -1117,10 +1278,9 @@ form .field + .field {
 }
 
 .segmented button.active {
-  background: var(--surface);
+  background: transparent;
   color: var(--text);
   font-weight: var(--tl-font-weight);
-  box-shadow: var(--tl-shadow-1);
 }
 
 .segmented button:disabled {
@@ -1160,16 +1320,18 @@ form .field + .field {
 
 .color-palette {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(6, var(--tl-space-control));
+  justify-content: space-between;
   width: 100%;
+  row-gap: var(--tl-space-1);
 }
 
 .color-palette button {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 100%;
-  height: var(--tl-space-8);
+  width: var(--tl-space-control);
+  height: var(--tl-space-control);
   padding: 0;
   border: none;
   border-radius: var(--tl-radius-2);
@@ -1181,8 +1343,8 @@ form .field + .field {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: var(--tl-space-8);
-  height: var(--tl-space-8);
+  width: var(--tl-space-control);
+  height: var(--tl-space-control);
   border-radius: var(--tl-radius-2);
 }
 
@@ -1198,8 +1360,8 @@ form .field + .field {
 
 .color-palette-swatch {
   display: block;
-  width: var(--tl-space-5);
-  height: var(--tl-space-5);
+  width: var(--tl-space-6);
+  height: var(--tl-space-6);
   border-radius: 50%;
 }
 
@@ -1213,11 +1375,64 @@ form .field + .field {
   gap: var(--tl-space-4);
 }
 
+.slider input[type='range'],
+.transport-scrub {
+  -webkit-appearance: none;
+  appearance: none;
+  height: var(--tl-space-5);
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
 .slider input[type='range'] {
   flex: 1;
   width: 100%;
-  margin: 0;
-  accent-color: var(--accent);
+}
+
+.slider input[type='range']::-webkit-slider-runnable-track,
+.transport-scrub::-webkit-slider-runnable-track {
+  height: var(--tl-space-2);
+  background: linear-gradient(to right, var(--accent) var(--fill, 0%), var(--border-strong) var(--fill, 0%));
+  border-radius: 999px;
+}
+
+.transport-scrub::-webkit-slider-runnable-track {
+  /* accent-soft is too faint on the stage. Mix the accent into the stage colour. */
+  background: linear-gradient(to right, var(--accent) var(--fill, 0%), color-mix(in srgb, var(--accent) 35%, var(--stage)) var(--fill, 0%));
+}
+
+.slider input[type='range']::-webkit-slider-thumb,
+.transport-scrub::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: var(--tl-space-5);
+  height: var(--tl-space-5);
+  margin-top: calc((var(--tl-space-2) - var(--tl-space-5)) / 2);
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--text-muted);
+}
+
+.slider input[type='range']::-moz-range-track,
+.transport-scrub::-moz-range-track {
+  height: var(--tl-space-2);
+  background: linear-gradient(to right, var(--accent) var(--fill, 0%), var(--border-strong) var(--fill, 0%));
+  border: none;
+  border-radius: 999px;
+}
+
+.transport-scrub::-moz-range-track {
+  background: linear-gradient(to right, var(--accent) var(--fill, 0%), color-mix(in srgb, var(--accent) 35%, var(--stage)) var(--fill, 0%));
+}
+
+.slider input[type='range']::-moz-range-thumb,
+.transport-scrub::-moz-range-thumb {
+  width: var(--tl-space-5);
+  height: var(--tl-space-5);
+  border: 1px solid var(--text-muted);
+  border-radius: 999px;
+  background: var(--surface);
 }
 
 .slider.disabled {
@@ -1242,7 +1457,7 @@ form .field + .field {
 .logo-picker {
   display: flex;
   flex-direction: column;
-  gap: var(--tl-space-2);
+  gap: var(--tl-space-4);
 }
 
 .logo-file {
@@ -1250,10 +1465,43 @@ form .field + .field {
   display: flex;
   align-items: center;
   gap: var(--tl-space-4);
+  width: 100%;
+  padding: var(--tl-space-1) var(--tl-space-2);
+  border: none;
+  /* Thumb radius (6px) plus the 2px padding, so the hover fill wraps the thumbnail concentrically. */
+  border-radius: calc(var(--tl-radius-2) + var(--tl-space-1));
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 
-.logo-file .button {
-  flex-shrink: 0;
+.logo-file:hover {
+  background: var(--tl-color-low);
+}
+
+.logo-file-edit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--tl-space-7);
+  height: var(--tl-space-7);
+  margin-left: auto;
+  border-radius: 999px;
+  color: var(--text);
+  opacity: 0;
+}
+
+.logo-file-edit svg {
+  width: var(--tl-space-5);
+  height: var(--tl-space-5);
+}
+
+.logo-file:hover .logo-file-edit,
+.logo-file:focus-visible .logo-file-edit,
+.logo-file.replacing .logo-file-edit {
+  opacity: 1;
 }
 
 .logo-file-thumb {
@@ -1528,18 +1776,24 @@ form .field + .field {
 
 @media (prefers-reduced-motion: reduce) {
   .export-toggle svg,
-  .more-toggle svg {
+  .more-toggle svg,
+  .segmented-thumb.ready,
+  .editor-brand-back {
     transition: none;
   }
 }
 
 .format-tabs {
+  display: inline-grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
   width: max-content;
   max-width: 100%;
 }
 
 .format-tabs button {
-  flex: none;
+  width: 100%;
+  min-width: 0;
   padding: var(--tl-space-1) var(--tl-space-4) 0;
   white-space: nowrap;
 }
@@ -1657,15 +1911,22 @@ form .field + .field {
 
 .transport-play {
   width: var(--tl-space-8);
+  height: var(--tl-space-8);
+  flex-shrink: 0;
   padding: 0;
+  border-radius: 999px;
 }
 
 .transport-scrub {
   width: 280px;
-  accent-color: var(--accent);
+  max-width: 100%;
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .transport-time {
+  flex-shrink: 0;
+  white-space: nowrap;
   font-size: var(--tl-font-size-sm);
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;

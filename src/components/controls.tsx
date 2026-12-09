@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { SHAPE_ICON_PATH } from '../lib/penToolbar'
 import { SHAPE_PALETTE, type ShapeColor, type ShapeKind, type WallMotion } from '../lib/types'
 
@@ -25,12 +25,61 @@ export function Section({
   )
 }
 
-export function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: ReactNode }) {
+export function Field({ label, children, hint }: { label?: string; children: ReactNode; hint?: ReactNode }) {
   return (
     <div className="field">
-      <span className="field-label">{label}</span>
+      {label && <span className="field-label">{label}</span>}
       {children}
       {hint && <span className="field-hint">{hint}</span>}
+    </div>
+  )
+}
+
+/** Sliding highlight shared by every segmented toggle. */
+export function SegmentedTrack({
+  active,
+  className,
+  role,
+  label,
+  children,
+}: {
+  active: string
+  className?: string
+  role?: string
+  label?: string
+  children: ReactNode
+}) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [thumb, setThumb] = useState({ x: 0, y: 0, w: 0, h: 0 })
+  const [ready, setReady] = useState(false)
+
+  useLayoutEffect(() => {
+    const root = ref.current
+    if (!root) return
+    const measure = () => {
+      const button = root.querySelector<HTMLElement>(':scope > .active')
+      if (!button) return
+      const track = root.getBoundingClientRect()
+      const box = button.getBoundingClientRect()
+      setThumb({ x: box.left - track.left, y: box.top - track.top, w: box.width, h: box.height })
+    }
+    measure()
+    const frame = requestAnimationFrame(() => setReady(true))
+    const observer = new ResizeObserver(measure)
+    observer.observe(root)
+    return () => {
+      cancelAnimationFrame(frame)
+      observer.disconnect()
+    }
+  }, [active])
+
+  return (
+    <div ref={ref} className={className} role={role} aria-label={label}>
+      <span
+        className={`segmented-thumb${ready ? ' ready' : ''}`}
+        style={{ width: thumb.w, height: thumb.h, transform: `translate(${thumb.x}px, ${thumb.y}px)` }}
+      />
+      {children}
     </div>
   )
 }
@@ -51,7 +100,7 @@ export function Segmented<T extends string>({
   tooltips?: boolean
 }) {
   return (
-    <div className="segmented" role="radiogroup" aria-label={label}>
+    <SegmentedTrack className="segmented" role="radiogroup" label={label} active={value}>
       {options.map((o) => (
         <button
           key={o.value}
@@ -68,7 +117,7 @@ export function Segmented<T extends string>({
           {o.icon ?? o.label}
         </button>
       ))}
-    </div>
+    </SegmentedTrack>
   )
 }
 
@@ -170,6 +219,7 @@ export function Slider({
           value={value}
           disabled={disabled}
           aria-label={label}
+          style={{ ['--fill' as string]: `${((value - min) / (max - min)) * 100}%` }}
           onChange={(e) => onChange(Number(e.target.value))}
         />
         {format && <span className="slider-value">{format(value)}</span>}

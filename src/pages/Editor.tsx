@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link, useLocation, useParams } from 'react-router-dom'
-import { ColorPalette, DirectionIcon, Field, Section, Segmented, ShapeIcon, Slider } from '../components/controls'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { ColorPalette, DirectionIcon, Field, Section, Segmented, SegmentedTrack, ShapeIcon, Slider } from '../components/controls'
 import { TldrawMark } from '../components/TldrawLogo'
 import { ExportDialog } from '../components/ExportDialog'
+import { Modal } from '../components/Modal'
 import { Stage } from '../components/Stage'
 import { hexToRgb } from '../lib/color'
-import { getLogo, getProject, putLogo, updateProject } from '../lib/db'
+import { deleteProject, duplicateProject, getLogo, getProject, putLogo, updateProject } from '../lib/db'
 import { canExportVideo, renderThumbnail } from '../lib/export'
 import { ACCEPTED_TYPES, isAcceptedFile, logoPalettes, NEUTRAL_PALETTES, lowContrastShare, prepareLogo, themeForLogo, type PreparedLogo } from '../lib/logo'
 import { penFontFamily } from '../lib/penFonts'
@@ -44,6 +45,7 @@ type EditorLocationState = { lightLogoNote?: boolean }
 
 export function Editor() {
   const { id } = useParams<{ id: string }>()
+  const navigate = useNavigate()
   const location = useLocation()
   const [project, setProject] = useState<ProjectRecord | null>(null)
   const [notFound, setNotFound] = useState(false)
@@ -58,7 +60,10 @@ export function Editor() {
   const [replacing, setReplacing] = useState(false)
   const [exportOpen, setExportOpen] = useState(false)
   const [moreOpen, setMoreOpen] = useState(false)
+  const [actionsOpen, setActionsOpen] = useState(false)
+  const [confirmingDelete, setConfirmingDelete] = useState(false)
   const exportRef = useRef<HTMLDivElement>(null)
+  const actionsRef = useRef<HTMLDivElement>(null)
   const moreSelected = MORE_FORMATS.some((f) => settings?.formats.includes(f.id))
 
   useEffect(() => {
@@ -159,6 +164,22 @@ export function Editor() {
     }
   }, [exportOpen])
 
+  useEffect(() => {
+    if (!actionsOpen) return
+    const onPointer = (e: PointerEvent) => {
+      if (!actionsRef.current?.contains(e.target as Node)) setActionsOpen(false)
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setActionsOpen(false)
+    }
+    window.addEventListener('pointerdown', onPointer)
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('pointerdown', onPointer)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [actionsOpen])
+
   const update = useCallback(<K extends keyof Settings>(key: K, value: Settings[K]) => {
     setSettings((s) => (s ? { ...s, [key]: value } : s))
   }, [])
@@ -232,22 +253,67 @@ export function Editor() {
       <div className="editor-body">
         <aside className="sidebar">
           <div className="editor-bar">
-            <Link to="/" className="editor-brand" aria-label="Videos">
-              <TldrawMark />
-              <span>Videos</span>
+            <Link to="/" className="editor-brand" aria-label="All videos">
+              <span className="editor-brand-icon">
+                <TldrawMark />
+                <BackArrow />
+              </span>
             </Link>
-            <span className={`save-state ${saveState}`}>
-              {saveState === 'saving' ? 'Saving…' : saveState === 'error' ? 'Not saved' : 'Saved'}
-            </span>
+            <input
+              className="title-input"
+              value={name}
+              maxLength={80}
+              onChange={(e) => setName(e.target.value)}
+              aria-label="Video name"
+            />
+            <div className="editor-bar-end">
+              <span className={`save-state ${saveState}`}>
+                <span className={saveState === 'saving' ? undefined : 'is-hidden'}>Saving…</span>
+                <span className={saveState === 'error' ? undefined : 'is-hidden'}>Not saved</span>
+                <span className={saveState === 'saved' ? undefined : 'is-hidden'}>Saved</span>
+              </span>
+              <div className="editor-menu" ref={actionsRef}>
+                <button
+                  type="button"
+                  className="icon-button"
+                  aria-label="More actions"
+                  aria-haspopup="menu"
+                  aria-expanded={actionsOpen}
+                  onClick={() => setActionsOpen((open) => !open)}
+                >
+                  ⋯
+                </button>
+                {actionsOpen && (
+                  <div className="menu" role="menu">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={async () => {
+                        if (!id) return
+                        setActionsOpen(false)
+                        const copy = await duplicateProject(id)
+                        if (copy) navigate(`/p/${copy.id}`)
+                      }}
+                    >
+                      Duplicate
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="danger"
+                      onClick={() => {
+                        setActionsOpen(false)
+                        setConfirmingDelete(true)
+                      }}
+                    >
+                      Delete
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
           <div className="sidebar-scroll">
-          <input
-            className="title-input"
-            value={name}
-            maxLength={80}
-            onChange={(e) => setName(e.target.value)}
-            aria-label="Video name"
-          />
           <Section title="Logo">
             <input
               ref={fileInput}
@@ -261,17 +327,22 @@ export function Editor() {
               }}
             />
             {logo && (
-              <div className={`logo-file${replacing ? ' replacing' : ''}`}>
-                <div className="logo-file-thumb">
+              <button
+                type="button"
+                className={`logo-file${replacing ? ' replacing' : ''}`}
+                aria-expanded={replacing}
+                onClick={() => setReplacing((open) => !open)}
+              >
+                <span className="logo-file-thumb">
                   <LogoThumb logo={logo} />
-                </div>
-                <div className="logo-file-name" title={logoName ?? ''}>
+                </span>
+                <span className="logo-file-name" title={logoName ?? ''}>
                   {logoName ?? 'Logo'}
-                </div>
-                <button type="button" className="button small" aria-expanded={replacing} onClick={() => setReplacing((open) => !open)}>
-                  Replace
-                </button>
-              </div>
+                </span>
+                <span className="logo-file-edit" aria-hidden>
+                  <PencilIcon />
+                </span>
+              </button>
             )}
             {(!logo || replacing) && (
               <div className="logo-picker">
@@ -295,8 +366,8 @@ export function Editor() {
                   }}
                 >
                   <strong>Upload logo</strong>
-                  <span>SVG or PNG</span>
-                  <span>or drop it here</span>
+                  <span>SVG or transparent PNG are best</span>
+                  <span>Drop it here</span>
                 </button>
                 {SAMPLE_LOGOS.length > 0 && (
                   <>
@@ -377,7 +448,7 @@ export function Editor() {
                     update('wallSeed', next)
                   }}
                 >
-                  Shuffle
+                  Shuffle logos
                   <ShuffleIcon />
                 </button>
                 <Field label="Direction">
@@ -427,27 +498,50 @@ export function Editor() {
                   />
                 </Field>
                 <button type="button" className="button shuffle icon-end" onClick={() => setArrange((n) => n + 1)}>
-                  Shuffle
+                  Shuffle positions
                   <ShuffleIcon />
                 </button>
               </>
             )}
           </Section>
 
-          {(settings.style === 'pen' || settings.style === 'wall') && <Section title="Intro">
-              {settings.style === 'pen' && (
-                <Field label="Appear">
-                  <Segmented
-                    label="When the intro is shown"
-                    value={introWhenOf(settings.introWhen)}
-                    options={[
-                      { value: 'before', label: 'Before' },
-                      { value: 'after', label: 'After' },
-                    ]}
-                    onChange={(introWhen) => update('introWhen', introWhen)}
-                  />
-                </Field>
-              )}
+          {(settings.style === 'pen' || settings.style === 'wall') && <Section title="Text">
+              <Field hint={`${Math.min(settings.captionText.length, PEN_CAPTION_LIMIT)}/${PEN_CAPTION_LIMIT}`}>
+                <div className="presets">
+                  {PEN_CAPTIONS.map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      className={settings.captionText.trim() === preset ? 'active' : ''}
+                      aria-pressed={settings.captionText.trim() === preset}
+                      onClick={() => update('captionText', preset)}
+                    >
+                      {preset}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    className={!isPenPreset(settings.captionText) ? 'active preset-add' : 'preset-add'}
+                    aria-pressed={!isPenPreset(settings.captionText)}
+                    onClick={() => {
+                      if (isPenPreset(settings.captionText)) update('captionText', '')
+                      customInputRef.current?.focus()
+                    }}
+                  >
+                    Custom
+                    <PlusIcon />
+                  </button>
+                </div>
+                <input
+                  ref={customInputRef}
+                  className="input intro-text"
+                  aria-label="Intro text"
+                  placeholder="Type your own"
+                  value={settings.captionText.slice(0, PEN_CAPTION_LIMIT)}
+                  maxLength={PEN_CAPTION_LIMIT}
+                  onChange={(e) => update('captionText', e.target.value.slice(0, PEN_CAPTION_LIMIT))}
+                />
+              </Field>
               {settings.style === 'pen' && (
                 <Field label="Font">
                   <Segmented
@@ -469,44 +563,19 @@ export function Editor() {
                   />
                 </Field>
               )}
-              <Field
-                label="Text"
-                hint={`${Math.min(settings.captionText.length, PEN_CAPTION_LIMIT)}/${PEN_CAPTION_LIMIT}`}
-              >
-                <div className="presets">
-                  {PEN_CAPTIONS.map((preset) => (
-                    <button
-                      key={preset}
-                      type="button"
-                      className={settings.captionText.trim() === preset ? 'active' : ''}
-                      aria-pressed={settings.captionText.trim() === preset}
-                      onClick={() => update('captionText', preset)}
-                    >
-                      {preset}
-                    </button>
-                  ))}
-                  <button
-                    type="button"
-                    className={!isPenPreset(settings.captionText) ? 'active' : ''}
-                    aria-pressed={!isPenPreset(settings.captionText)}
-                    onClick={() => {
-                      if (isPenPreset(settings.captionText)) update('captionText', '')
-                      customInputRef.current?.focus()
-                    }}
-                  >
-                    Custom
-                  </button>
-                </div>
-                <input
-                  ref={customInputRef}
-                  className="input"
-                  aria-label="Intro text"
-                  placeholder="Type your own"
-                  value={settings.captionText.slice(0, PEN_CAPTION_LIMIT)}
-                  maxLength={PEN_CAPTION_LIMIT}
-                  onChange={(e) => update('captionText', e.target.value.slice(0, PEN_CAPTION_LIMIT))}
-                />
-              </Field>
+              {settings.style === 'pen' && (
+                <Field label="Appear">
+                  <Segmented
+                    label="When the intro is shown"
+                    value={introWhenOf(settings.introWhen)}
+                    options={[
+                      { value: 'before', label: 'Before' },
+                      { value: 'after', label: 'After' },
+                    ]}
+                    onChange={(introWhen) => update('introWhen', introWhen)}
+                  />
+                </Field>
+              )}
             </Section>}
 
           </div>
@@ -591,7 +660,7 @@ export function Editor() {
               </div>
             }
           >
-            <div className="segmented format-tabs" role="tablist" aria-label="Preview size">
+            <SegmentedTrack className="segmented format-tabs" role="tablist" label="Preview size" active={previewFormat.id}>
               {STAGE_FORMATS.map((f) => (
                 <button
                   key={f.id}
@@ -604,7 +673,7 @@ export function Editor() {
                   {f.ratio}
                 </button>
               ))}
-            </div>
+            </SegmentedTrack>
           </Stage>
         </main>
       </div>
@@ -618,7 +687,55 @@ export function Editor() {
           onClose={() => setExporting(false)}
         />
       )}
+      {confirmingDelete && (
+        <Modal title="Delete video" onClose={() => setConfirmingDelete(false)} width={360}>
+          <p>Delete “{name}”? This can't be undone.</p>
+          <div className="modal-actions">
+            <button type="button" className="button" onClick={() => setConfirmingDelete(false)}>
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="button danger"
+              autoFocus
+              onClick={async () => {
+                if (!id) return
+                await deleteProject(id)
+                navigate('/')
+              }}
+            >
+              Delete
+            </button>
+          </div>
+        </Modal>
+      )}
     </div>
+  )
+}
+
+function BackArrow() {
+  return (
+    <svg className="editor-brand-back" viewBox="0 0 24 24" fill="none" aria-hidden>
+      <path d="M10 5.75L3.75 12L10 18.25" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M4.5 12H20.25" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
+function PencilIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden>
+      <path d="M15.0294 3.82353L4.73262 14.1203C4.43786 14.4151 4.24257 14.7946 4.17404 15.2057L3.25 20.75L8.79426 19.826C9.20544 19.7574 9.58492 19.5621 9.87968 19.2674L20.1765 8.97059C21.5978 7.54927 21.5978 5.24485 20.1765 3.82353C18.7552 2.40221 16.4507 2.40221 15.0294 3.82353Z" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M14 5L19 10" stroke="currentColor" strokeWidth="1.5" />
+    </svg>
+  )
+}
+
+function PlusIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden>
+      <path d="M12 5v14M5 12h14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+    </svg>
   )
 }
 

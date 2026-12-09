@@ -148,8 +148,8 @@ export function NewProjectDialog({
               }}
             >
               <strong>Upload logo</strong>
-              <span>SVG or PNG</span>
-              <span>or drop it here</span>
+              <span>SVG or transparent PNG are best</span>
+              <span>Drop it here</span>
             </button>
           )}
           {SAMPLE_LOGOS.length > 0 && (
