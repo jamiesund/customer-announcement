@@ -305,7 +305,7 @@ export function Editor() {
               <>
                 <button
                   type="button"
-                  className="button shuffle"
+                  className="button shuffle icon-end"
                   onClick={() => {
                     const current = settings.wallSeed
                     let next = rollWallSeed()
@@ -362,7 +362,7 @@ export function Editor() {
                     label="Number of shapes"
                   />
                 </Field>
-                <button type="button" className="button shuffle" onClick={() => setArrange((n) => n + 1)}>
+                <button type="button" className="button shuffle icon-end" onClick={() => setArrange((n) => n + 1)}>
                   Shuffle
                   <ShuffleIcon />
                 </button>

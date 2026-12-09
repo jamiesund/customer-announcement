@@ -13,10 +13,18 @@ import {
   type PreparedLogo,
 } from '../lib/logo'
 import { loadSampleLogo, SAMPLE_LOGOS } from '../lib/samples'
-import { DEFAULT_SETTINGS, type Palette, type Settings } from '../lib/types'
+import { type Palette, type Settings } from '../lib/types'
 import { Modal } from './Modal'
 
-export function NewProjectDialog({ onClose }: { onClose: () => void }) {
+export type TemplateEffects = Pick<Settings, 'style' | 'shape' | 'introWhen' | 'wallMotion'>
+
+export function NewProjectDialog({
+  onClose,
+  template = null,
+}: {
+  onClose: () => void
+  template?: TemplateEffects | null
+}) {
   const [name, setName] = useState('')
   const [logoFile, setLogoFile] = useState<File | null>(null)
   const [uploadedName, setUploadedName] = useState<string | null>(null)
@@ -66,11 +74,14 @@ export function NewProjectDialog({ onClose }: { onClose: () => void }) {
       let prepared: PreparedLogo | null = null
       if (logoFile) prepared = await prepareLogo(logoFile)
       const project = await createProject(name)
+      let settings = template ? { ...project.settings, ...template } : project.settings
       if (logoFile && prepared) {
         await putLogo(project.id, logoFile)
-        const settings = withLogoColors(project.settings, prepared)
+        settings = withLogoColors(settings, prepared)
         const thumbnail = await renderThumbnail(settings, prepared)
         await updateProject(project.id, { settings, logoName: logoFile.name, thumbnail })
+      } else if (template) {
+        await updateProject(project.id, { settings })
       }
       navigate(`/p/${project.id}`)
     } catch (e) {
@@ -80,7 +91,7 @@ export function NewProjectDialog({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <Modal title="New video" onClose={onClose}>
+    <Modal title={template ? 'New from template' : 'New video'} onClose={onClose}>
       <form onSubmit={submit}>
         <label className="field">
           <span className="field-label">Customer name</span>
@@ -175,11 +186,6 @@ function withLogoColors(settings: Settings, logo: PreparedLogo): Settings {
   const palette = candidates.find(readable) ?? candidates[0]
   return {
     ...settings,
-    ...DEFAULT_SETTINGS,
-    wallSeed: settings.wallSeed,
-    wallMotion: settings.wallMotion,
-    introWhen: settings.introWhen,
-    captionFont: settings.captionFont,
     bgColor: palette.bgColor,
     bgColor2: palette.bgColor2,
     accentColor: palette.accentColor,

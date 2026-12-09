@@ -28,6 +28,13 @@ body,
   margin: 0;
 }
 
+html:has(.dashboard),
+body:has(.dashboard),
+#root:has(.dashboard) {
+  height: auto;
+  min-height: 100%;
+}
+
 body {
   font-family: var(--tl-font-ui);
   font-weight: var(--tl-font-weight);
@@ -91,13 +98,54 @@ input {
 }
 
 .button.primary {
-  background: var(--accent);
   border-color: var(--accent);
   color: var(--tl-color-on-primary);
+  background-color: var(--accent);
+  background-image: linear-gradient(
+    110deg,
+    var(--accent) 0%,
+    color-mix(in srgb, var(--tl-color-on-primary) 18%, var(--accent)) 42%,
+    var(--accent) 78%
+  );
+  background-size: 220% 100%;
+  background-position: 0% 50%;
+  transition: background-position 0.6s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .button.primary:hover:not(:disabled) {
-  background: var(--tl-color-focus);
+  background-color: var(--accent);
+  background-image: linear-gradient(
+    110deg,
+    var(--accent) 0%,
+    color-mix(in srgb, var(--tl-color-on-primary) 18%, var(--accent)) 42%,
+    var(--accent) 78%
+  );
+  background-size: 220% 100%;
+  background-position: 100% 50%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .button.primary {
+    transition: none;
+  }
+}
+
+.button.pill {
+  border-radius: 999px;
+}
+
+/* Trailing icons sit inside their own box. Count that blank edge as part of the padding. */
+.icon-end {
+  --icon-inset: var(--tl-space-1);
+}
+
+.button.icon-end,
+.examples-hide.icon-end {
+  padding-right: calc(var(--tl-space-5) - var(--icon-inset));
+}
+
+.button.small.icon-end {
+  padding-right: calc(var(--tl-space-4) - var(--icon-inset));
 }
 
 .button.danger {
@@ -201,7 +249,10 @@ input {
 /* ── Top bar ── */
 
 .topbar {
-  height: var(--tl-space-9);
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  height: var(--tl-space-tool);
   background: var(--surface);
   border-bottom: 1px solid var(--border);
   flex-shrink: 0;
@@ -221,7 +272,7 @@ input {
 .topbar-left {
   display: flex;
   align-items: center;
-  gap: var(--tl-space-4);
+  gap: var(--tl-space-3);
   min-width: 0;
 }
 
@@ -235,15 +286,15 @@ input {
 .tldraw-mark {
   display: flex;
   flex-shrink: 0;
-  width: var(--tl-space-5);
-  height: var(--tl-space-5);
+  width: var(--tl-space-7);
+  height: var(--tl-space-7);
   color: var(--tl-color-text-0);
 }
 
 .tldraw-mark svg {
   display: block;
-  width: var(--tl-space-5);
-  height: var(--tl-space-5);
+  width: var(--tl-space-7);
+  height: var(--tl-space-7);
 }
 
 .brand {
@@ -345,10 +396,14 @@ input {
 /* ── Dashboard ── */
 
 .dashboard {
-  min-height: 100%;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
 }
 
 .dashboard-main {
+  flex: 1 0 auto;
+  width: 100%;
   max-width: 1200px;
   margin: 0 auto;
   padding: var(--tl-space-8) var(--tl-space-6) var(--tl-space-9);
@@ -421,6 +476,26 @@ input {
   gap: var(--tl-space-6);
 }
 
+.fill-row {
+  --fill-cols: 4;
+  display: flex;
+  gap: var(--tl-space-6);
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.fill-row::-webkit-scrollbar {
+  display: none;
+}
+
+.fill-row > * {
+  min-width: 0;
+  flex: 0 0 calc((100% - (var(--fill-cols) - 1) * var(--tl-space-6)) / var(--fill-cols));
+  width: calc((100% - (var(--fill-cols) - 1) * var(--tl-space-6)) / var(--fill-cols));
+  scroll-snap-align: start;
+}
+
 .card {
   position: relative;
   background: var(--surface);
@@ -437,7 +512,7 @@ input {
 
 .project-card:hover {
   border-color: var(--border-strong);
-  box-shadow: var(--tl-shadow-1);
+  box-shadow: var(--tl-shadow-4);
 }
 
 .thumb {
@@ -580,19 +655,249 @@ input {
 
 .empty {
   text-align: center;
-  padding: var(--tl-space-10) var(--tl-space-6);
-  border: 1px dashed var(--border-strong);
+  padding: var(--tl-space-8) var(--tl-space-6) calc(var(--tl-space-8) + var(--tl-space-4));
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
 }
 
+.empty-mark {
+  display: block;
+  width: 80px;
+  height: 80px;
+  margin: 0 auto var(--tl-space-6);
+  color: var(--text-muted);
+  animation: empty-mark-in 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes empty-mark-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--tl-space-2));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .empty-mark {
+    animation: none;
+  }
+}
+
+.empty .button {
+  height: var(--tl-space-control);
+  gap: var(--tl-space-3);
+}
+
 .empty h2 {
-  font-size: var(--tl-font-size-md);
-  margin-bottom: var(--tl-space-2);
+  font-size: var(--tl-space-6);
+  margin-bottom: var(--tl-space-1);
 }
 
 .empty p {
   color: var(--text-muted);
   margin: 0 0 var(--tl-space-6);
+}
+
+.examples {
+  position: relative;
+  flex-shrink: 0;
+  background: var(--tl-color-low);
+  border-top: 1px solid var(--border);
+}
+
+.examples-inner {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: var(--tl-space-6);
+  transition: padding-bottom 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.examples:not(.open) .examples-inner {
+  cursor: pointer;
+}
+
+.examples.open .examples-inner {
+  padding-bottom: 0;
+}
+
+.examples-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  transition: margin-bottom 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+
+.examples-head h2 {
+  margin: 0;
+  font-size: var(--tl-font-size-md);
+  font-weight: var(--tl-font-weight-semibold);
+}
+
+.examples-hide {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--tl-space-2);
+  height: var(--tl-space-8);
+  padding: 0 var(--tl-space-5);
+  border: 1px solid transparent;
+  border-radius: var(--tl-radius-2);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--tl-font-size-base);
+  font-weight: var(--tl-font-weight);
+  cursor: pointer;
+}
+
+.examples-hide:hover,
+.examples:not(.open) .examples-inner:hover .examples-hide {
+  background: var(--tl-color-hint);
+}
+
+.examples-hide:focus-visible {
+  outline: none;
+  box-shadow: var(--tl-shadow-focus-ring);
+}
+
+.examples-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  overflow: hidden;
+  transition: grid-template-rows 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.examples.open .examples-panel {
+  grid-template-rows: 1fr;
+}
+
+.examples.open.settled .examples-panel {
+  overflow: visible;
+}
+
+.examples-panel-inner {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  min-height: 0;
+  margin-inline: calc(var(--tl-space-6) * -1);
+}
+
+.examples-stage {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.examples-edge {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  display: flex;
+  align-items: stretch;
+  height: 100%;
+  width: 0;
+  border: none;
+  background: transparent;
+  appearance: none;
+  color: var(--text);
+  pointer-events: none;
+}
+
+.examples-edge-next {
+  right: var(--tl-space-6);
+}
+
+.examples-edge-next .examples-chevron {
+  position: absolute;
+  left: calc(100% + var(--tl-space-3));
+  top: 0;
+  height: 100%;
+}
+
+.examples-edge-prev {
+  left: var(--tl-space-6);
+}
+
+.examples-edge-prev .examples-chevron {
+  position: absolute;
+  right: calc(100% + var(--tl-space-3));
+  top: 0;
+  height: 100%;
+}
+
+.examples-chevron {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: stretch;
+  width: var(--tl-space-control);
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.examples-chevron svg {
+  width: var(--tl-space-7);
+  height: var(--tl-space-7);
+}
+
+.examples-edge:focus-visible {
+  outline: none;
+}
+
+.examples-edge:focus-visible .examples-chevron {
+  box-shadow: var(--tl-shadow-focus-ring);
+}
+
+.examples-row {
+  padding: var(--tl-space-6);
+  padding-bottom: var(--tl-space-7);
+  scroll-padding: var(--tl-space-6);
+}
+
+.example-card {
+  display: block;
+  padding: 0;
+  scroll-snap-align: start;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    opacity 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.examples-row:has(.example-card:hover) .example-card {
+  opacity: 0.5;
+}
+
+.examples-row:has(.example-card:hover) .example-card:hover {
+  opacity: 1;
+  box-shadow: none;
+}
+
+.example-card:focus-visible {
+  outline: none;
+  box-shadow: var(--tl-shadow-focus-ring);
+}
+
+.example-card .card-meta {
+  padding-right: var(--tl-space-4);
+}
+
+.example-start {
+  display: none;
+}
+
+.example-card:hover .example-company,
+.example-card:focus-visible .example-company {
+  display: none;
+}
+
+.example-card:hover .example-start,
+.example-card:focus-visible .example-start {
+  display: inline;
 }
 
 .centered {
