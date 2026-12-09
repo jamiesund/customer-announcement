@@ -156,7 +156,9 @@ select {
 }
 
 .button.danger:hover:not(:disabled) {
-  background: var(--tl-color-shape-red);
+  /* No darker red token. The nearest red is this same colour, so the hover mixes in text. */
+  background: color-mix(in srgb, var(--danger) 82%, var(--tl-color-text));
+  border-color: color-mix(in srgb, var(--danger) 82%, var(--tl-color-text));
 }
 
 .button:disabled {
@@ -202,6 +204,10 @@ select {
   align-items: center;
   justify-content: center;
   padding: 0;
+}
+
+.modal-actions .button {
+  border-radius: 999px;
 }
 
 .modal-close svg {
@@ -780,8 +786,11 @@ select.input:hover {
 }
 
 .empty {
+  /* No space token is near 560. */
+  max-width: 560px;
+  margin-inline: auto;
   text-align: center;
-  padding: calc(var(--tl-space-8) + var(--tl-space-4)) var(--tl-space-6);
+  padding: calc(var(--tl-space-9) + var(--tl-space-8)) var(--tl-space-6);
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
