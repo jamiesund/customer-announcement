@@ -150,13 +150,13 @@ export interface Format {
 }
 
 export const FORMATS: Format[] = [
+  { id: 'landscape', label: 'YouTube, X, LinkedIn', ratio: '16:9', width: 1920, height: 1080, use: 'YouTube, X, LinkedIn' },
   { id: 'square', label: 'Instagram, LinkedIn, X', ratio: '1:1', width: 1080, height: 1080, use: 'Instagram, LinkedIn, X feed' },
+  { id: 'classic', label: 'Slides, web embeds', ratio: '4:3', width: 1440, height: 1080, use: 'Slides, web embeds' },
   { id: 'portrait', label: 'Instagram, LinkedIn', ratio: '4:5', width: 1080, height: 1350, use: 'Instagram & LinkedIn feed' },
   { id: 'vertical', label: 'Stories, Reels, TikTok, Shorts', ratio: '9:16', width: 1080, height: 1920, use: 'Stories, Reels, TikTok, Shorts' },
-  { id: 'landscape', label: 'YouTube, X, LinkedIn', ratio: '16:9', width: 1920, height: 1080, use: 'YouTube, X, LinkedIn' },
-  { id: 'landscape-hd', label: 'YouTube, X, LinkedIn (small)', ratio: '16:9', width: 1280, height: 720, use: 'Smaller file for quick sharing' },
   { id: 'link', label: 'LinkedIn, Facebook', ratio: '1.91:1', width: 1200, height: 628, use: 'LinkedIn & Facebook link posts' },
-  { id: 'classic', label: 'Slides, web embeds', ratio: '4:3', width: 1440, height: 1080, use: 'Slides, web embeds' },
+  { id: 'landscape-hd', label: 'YouTube, X, LinkedIn (small)', ratio: '16:9', width: 1280, height: 720, use: 'Smaller file for quick sharing' },
 ]
 
 export function getFormat(id: string): Format {
@@ -207,8 +207,8 @@ export const DEFAULT_SETTINGS: Settings = {
   arrowCount: 16,
   wallSeed: 1,
   wallMotion: 'centre',
-  formats: ['square', 'vertical', 'landscape'],
-  previewFormat: 'square',
+  formats: ['landscape', 'square', 'classic'],
+  previewFormat: 'landscape',
 }
 
 export interface ProjectRecord {
