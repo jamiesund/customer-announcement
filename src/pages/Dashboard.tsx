@@ -29,7 +29,6 @@ export function Dashboard() {
   const [creating, setCreating] = useState(false)
   const [template, setTemplate] = useState<TemplateEffects | null>(null)
   const [query, setQuery] = useState('')
-  const [searchOpen, setSearchOpen] = useState(false)
   const searchRef = useRef<HTMLInputElement>(null)
 
   const refresh = useCallback(() => {
@@ -64,29 +63,37 @@ export function Dashboard() {
           </div>
           <div className="topbar-actions">
             {projects && projects.length > 0 && (
-              <div className={`search ${searchOpen || query ? 'open' : ''}`}>
-                <button
-                  type="button"
-                  className="search-icon"
-                  onClick={() => {
-                    setSearchOpen(true)
-                    searchRef.current?.focus()
-                  }}
-                >
-                  <SearchIcon />
-                  <span className="search-label">Search</span>
-                </button>
+              <div className="search" onClick={() => searchRef.current?.focus()}>
+                <SearchIcon />
                 <input
                   ref={searchRef}
                   type="search"
                   placeholder="Search"
+                  aria-label="Search"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  onFocus={() => setSearchOpen(true)}
-                  onBlur={() => {
-                    if (!query) setSearchOpen(false)
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') {
+                      setQuery('')
+                      e.currentTarget.blur()
+                    }
                   }}
                 />
+                {query && (
+                  <button
+                    type="button"
+                    className="search-clear"
+                    aria-label="Clear search"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      setQuery('')
+                      searchRef.current?.blur()
+                    }}
+                  >
+                    <ClearIcon />
+                  </button>
+                )}
               </div>
             )}
             <button className="button primary pill icon-end" onClick={() => openNew()}>
@@ -117,16 +124,22 @@ export function Dashboard() {
             </button>
           </div>
         ) : (
-          <div className="grid">
-            <button className="card new-card" aria-label="New video" onClick={() => openNew()}>
-              <span className="new-card-plus" aria-hidden>
-                +
-              </span>
-            </button>
-            {filtered!.map((project) => (
-              <ProjectCard key={project.id} project={project} onChange={refresh} />
-            ))}
-          </div>
+          <>
+            {query.trim() && filtered!.length === 0 ? (
+              <p className="search-empty">No results for "{query.trim()}"</p>
+            ) : (
+              <div className="grid">
+                {!query.trim() && (
+                  <button className="card new-card" aria-label="New video" onClick={() => openNew()}>
+                    <NewVideoIcon />
+                  </button>
+                )}
+                {filtered!.map((project) => (
+                  <ProjectCard key={project.id} project={project} onChange={refresh} />
+                ))}
+              </div>
+            )}
+          </>
         )}
       </main>
 
@@ -153,11 +166,11 @@ interface ExampleSpec {
 const EXAMPLES: ExampleSpec[] = [
   { title: 'Draw', file: 'canary', style: 'pen', shape: 'arrow', introWhen: 'after', wallMotion: 'centre' },
   { title: 'Arrows', file: 'baidu', style: 'arrows', shape: 'arrow', introWhen: 'before', wallMotion: 'centre' },
-  { title: 'Frames centre', file: 'blackrock', style: 'wall', shape: 'arrow', introWhen: 'before', wallMotion: 'centre' },
+  { title: 'Centre, frames', file: 'blackrock', style: 'wall', shape: 'arrow', introWhen: 'before', wallMotion: 'centre' },
   { title: 'Hearts', file: 'google', style: 'arrows', shape: 'heart', introWhen: 'before', wallMotion: 'centre' },
-  { title: 'Frames diagonal', file: 'lovart', style: 'wall', shape: 'arrow', introWhen: 'before', wallMotion: 'diagonal' },
+  { title: 'Diagonal, frames', file: 'lovart', style: 'wall', shape: 'arrow', introWhen: 'before', wallMotion: 'diagonal' },
   { title: 'Stars', file: 'luma-ai', style: 'arrows', shape: 'star', introWhen: 'before', wallMotion: 'centre' },
-  { title: 'Frames horizontal', file: 'honeycomb', style: 'wall', shape: 'arrow', introWhen: 'before', wallMotion: 'horizontal' },
+  { title: 'Horizontal, frames', file: 'honeycomb', style: 'wall', shape: 'arrow', introWhen: 'before', wallMotion: 'horizontal' },
 ]
 
 function sampleNamed(file: string): SampleLogo | undefined {
@@ -499,11 +512,38 @@ function PlusIcon() {
   )
 }
 
+function ClearIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden>
+      <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
+  )
+}
+
 function SearchIcon() {
   return (
-    <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden>
-      <circle cx="6" cy="6" r="4.25" fill="none" stroke="currentColor" strokeWidth="1.5" />
-      <path d="M9.2 9.2L12 12" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    <svg className="search-icon" viewBox="0 0 24 24" fill="none" aria-hidden>
+      <path
+        d="M20 20L16.1265 16.1265M16.1265 16.1265C17.4385 14.8145 18.25 13.002 18.25 11C18.25 6.99594 15.0041 3.75 11 3.75C6.99594 3.75 3.75 6.99594 3.75 11C3.75 15.0041 6.99594 18.25 11 18.25C13.002 18.25 14.8145 17.4385 16.1265 16.1265Z"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
+function NewVideoIcon() {
+  return (
+    <svg className="new-card-plus" viewBox="0 0 24 24" fill="none" aria-hidden>
+      <path
+        d="M12 3.75V12M12 12V20.25M12 12H3.75M12 12H20.25"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </svg>
   )
 }
@@ -604,6 +644,7 @@ function ProjectCard({ project, onChange }: { project: ProjectRecord; onChange: 
         <button
           className="icon-button"
           aria-label="More actions"
+          aria-expanded={menuOpen}
           onClick={(e) => {
             e.stopPropagation()
             setMenuOpen((v) => !v)

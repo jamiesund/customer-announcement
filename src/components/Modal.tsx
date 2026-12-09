@@ -26,8 +26,10 @@ export function Modal({
       <div className="modal" role="dialog" aria-modal="true" aria-label={title} style={{ width }}>
         <div className="modal-header">
           <h2>{title}</h2>
-          <button className="icon-button" onClick={onClose} aria-label="Close">
-            ×
+          <button className="icon-button modal-close" onClick={onClose} aria-label="Close">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden>
+              <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+            </svg>
           </button>
         </div>
         <div className="modal-body">{children}</div>
