@@ -16,6 +16,7 @@ export function Stage({
   arrange = 0,
   onDropFile,
   children,
+  corner,
 }: {
   settings: Settings
   logo: PreparedLogo | null
@@ -24,6 +25,8 @@ export function Stage({
   arrange?: number
   onDropFile: (file: File) => void
   children?: ReactNode
+  /** Top-right control, kept clear of the centred format tabs. */
+  corner?: ReactNode
 }) {
   const wrapRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -57,7 +60,7 @@ export function Stage({
 
   // Fit the frame into the available space.
   const availW = Math.max(0, box.w - PADDING * 2)
-  const availH = Math.max(0, box.h - PADDING * 2 - 64 - 48)
+  const availH = Math.max(0, box.h - PADDING * 2 - 64)
   const fit = Math.min(availW / format.width, availH / format.height)
   const cssW = Math.floor(format.width * fit)
   const cssH = Math.floor(format.height * fit)
@@ -163,6 +166,10 @@ export function Stage({
 
   return (
     <div className="stage">
+      <div className="stage-nav">
+        <div className="stage-nav-center">{children}</div>
+        {corner}
+      </div>
       <div
         ref={wrapRef}
         className={`stage-canvas-wrap ${dragOver ? 'drag-over' : ''}`}
@@ -178,12 +185,7 @@ export function Stage({
           if (file) onDropFile(file)
         }}
       >
-        <div className="stage-toolbar">
-          {children}
-          <div className="stage-caption">
-            {format.label} · {format.width}×{format.height}
-          </div>
-        </div>
+        <div className="stage-frame-wrap" style={{ width: cssW, height: cssH }}>
         <div
           className="stage-frame"
           style={{ width: cssW, height: cssH }}
@@ -191,6 +193,9 @@ export function Stage({
           onMouseMove={showPreviewTip}
           onMouseLeave={hidePreviewTip}
         >
+          <div className="stage-caption">
+            {format.label} · {format.width}×{format.height}
+          </div>
           <canvas ref={canvasRef} style={{ width: cssW, height: cssH }} aria-label="Preview only" />
           <div ref={tipRef} className="stage-tip" role="tooltip">
             Preview only
@@ -225,6 +230,7 @@ export function Stage({
           <span className="transport-time-sep"> / </span>
           <span>{LOOP_SECONDS.toFixed(1)}</span>
         </span>
+        </div>
         </div>
       </div>
     </div>
