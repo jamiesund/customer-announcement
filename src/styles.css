@@ -711,14 +711,14 @@ select.input:hover {
   flex-direction: column;
   gap: var(--tl-space-2);
   padding: var(--tl-space-3);
-  /* Pill radius of a 28px row, plus the 8px padding and the 1px border. */
-  border-radius: calc(var(--tl-space-7) / 2 + var(--tl-space-3) + 1px);
+  /* Button radius plus the 8px padding and the 1px border, so the hover fill stays concentric. */
+  border-radius: calc(var(--tl-radius-3) + var(--tl-space-3) + 1px);
 }
 
 .card-menu .menu button {
   height: var(--tl-space-7);
   padding: 0 var(--tl-space-4);
-  border-radius: 999px;
+  border-radius: var(--tl-radius-3);
 }
 
 .menu {
@@ -781,33 +781,13 @@ select.input:hover {
 
 .empty {
   text-align: center;
-  padding: var(--tl-space-8) var(--tl-space-6) calc(var(--tl-space-8) + var(--tl-space-4));
+  padding: calc(var(--tl-space-8) + var(--tl-space-4)) var(--tl-space-6);
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
 }
 
-.empty-mark {
-  display: block;
-  width: 80px;
-  height: 80px;
-  margin: 0 auto var(--tl-space-6);
-  color: var(--text-muted);
-  animation: empty-mark-in 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-@keyframes empty-mark-in {
-  from {
-    opacity: 0;
-    transform: translateY(var(--tl-space-2));
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .empty-mark {
-    animation: none;
-  }
-
   .search-icon {
     transition: none;
   }
@@ -1085,12 +1065,6 @@ select.input:hover {
   margin-top: var(--tl-space-6);
 }
 
-.logo-choice {
-  display: flex;
-  align-items: center;
-  gap: var(--tl-space-3);
-}
-
 .logo-or {
   align-self: center;
   font-size: var(--tl-font-size-sm);
@@ -1144,11 +1118,6 @@ form .field + .field.logo-field {
   margin-top: var(--tl-space-8);
   padding-top: 0;
   border-top: none;
-}
-
-.logo-field .logo-or,
-.logo-field select {
-  margin-top: var(--tl-space-3);
 }
 
 .logo-field + .modal-actions {
@@ -1242,13 +1211,14 @@ form .field + .field.logo-field {
   flex-direction: column;
   gap: var(--tl-space-2);
   padding: var(--tl-space-3);
-  border-radius: var(--tl-radius-4);
+  /* Button radius plus the 8px padding and the 1px border, so the hover fill stays concentric. */
+  border-radius: calc(var(--tl-radius-3) + var(--tl-space-3) + 1px);
 }
 
 .editor-menu .menu button {
   height: var(--tl-space-7);
   padding: 0 var(--tl-space-4);
-  border-radius: 999px;
+  border-radius: var(--tl-radius-3);
 }
 
 .editor-brand {
