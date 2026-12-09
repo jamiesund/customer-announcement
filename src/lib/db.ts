@@ -114,14 +114,14 @@ export async function deleteProject(id: string): Promise<void> {
   await tx.done
 }
 
-/** "Name" → "Name copy", then "Name copy 2", "Name copy 3", skipping names already used. */
+/** "Name" → "Name Copy", then "Name Copy 1", "Name Copy 2", skipping names already used. */
 export function nextCopyName(sourceName: string, existingNames: Iterable<string>): string {
-  const base = sourceName.replace(/(?: copy)+(?: \d+)?$/, '')
+  const base = sourceName.replace(/ (?:[Cc]opy)+(?: \d+)?$/, '')
   const taken = new Set(existingNames)
-  if (!taken.has(`${base} copy`)) return `${base} copy`
-  let n = 2
-  while (taken.has(`${base} copy ${n}`)) n += 1
-  return `${base} copy ${n}`
+  if (!taken.has(`${base} Copy`)) return `${base} Copy`
+  let n = 1
+  while (taken.has(`${base} Copy ${n}`)) n += 1
+  return `${base} Copy ${n}`
 }
 
 export async function duplicateProject(id: string): Promise<ProjectRecord | undefined> {

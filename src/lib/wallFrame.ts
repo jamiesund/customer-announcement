@@ -44,12 +44,6 @@ const T_DROP = 3.55
 const T_SETTLED = 3.8
 const T_CURSOR = 4.25
 const T_ZOOM_OUT = 6.8
-/**
- * The customer logo and label stay solid until the pull-back is about 90%
- * done, then fade out and are gone before the last frame so t = 8 matches t = 0.
- */
-const T_DEPART = 7.75
-const T_LOGO_GONE = 7.96
 /** Cells on a side of the repeating diagonal tile. Only the travel diagonal is blank. */
 const DIAG_SPAN = 5
 /** Short cruise so the loop joins with the empty card already in view, still moving up-right. */
@@ -175,7 +169,7 @@ void loadMarks()
  *   0.00–0.45  Centre holds the wide wall. Diagonal and Horizontal are already moving
  *   0.45–1.72  Centre eases onto the empty card
  *   1.94–3.34  Centre: the logo is dragged in slowly
- *   6.80–8.00  Centre zooms back out; the logo fades once the wall is nearly wide
+ *   6.80–8.00  Centre zooms back out. The logo scales with the camera and drops once the wide shot has landed.
  *
  * Frames are 16:9, and square on the 1:1 export so the 5×5 fills that frame.
  * The wide shot is one 5×5 grid: 24 wall logos and the
@@ -443,7 +437,7 @@ function beatsFor(when: IntroWhen): Beats {
 /**
  * Fades in across the drag and is solid the moment it lands. The rise is
  * delayed so the logo is still light while it is coming into frame.
- * Centre fades out again on the way back.
+ * Centre drops out once the wide shot has landed.
  */
 function customerOpacity(t: number, beats: Beats, motion: WallMotion): number {
   if (t < beats.enter) return 0
@@ -456,11 +450,20 @@ function customerOpacity(t: number, beats: Beats, motion: WallMotion): number {
   return departOpacity(t)
 }
 
-/** Full strength through most of the zoom-out, then gone on the wide wall. */
+/** 0 when the pull-back starts, 1 when the wide shot has landed. Same ease as the camera. */
+function zoomOutProgress(t: number): number {
+  if (t <= T_ZOOM_OUT) return 0
+  if (t >= 8) return 1
+  return easeInOutSine((t - T_ZOOM_OUT) / (8 - T_ZOOM_OUT))
+}
+
+/**
+ * Visible for the whole pull-back. Gone once the wide shot has landed.
+ * 0.99 is the resting zoom: the last frames are already the full wall, and
+ * t = 8 has to match t = 0, which has no customer logo.
+ */
 function departOpacity(t: number): number {
-  if (t >= T_LOGO_GONE) return 0
-  if (t <= T_DEPART) return 1
-  return 1 - easeInOutCubic((t - T_DEPART) / (T_LOGO_GONE - T_DEPART))
+  return zoomOutProgress(t) >= 0.99 ? 0 : 1
 }
 
 function flightU(t: number, beats: Beats): number {
