@@ -1054,6 +1054,10 @@ select.input:hover {
   padding: var(--tl-space-5) var(--tl-space-6) var(--tl-space-6);
 }
 
+.modal:has(.modal-footer) .modal-body {
+  padding-bottom: 0;
+}
+
 .modal-body p {
   margin: 0;
 }
@@ -1127,11 +1131,26 @@ form .field + .field.logo-field {
 .modal-footer {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--tl-space-4);
-  padding: var(--tl-space-4) var(--tl-space-6);
-  border-top: 1px solid var(--border);
-  font-size: var(--tl-font-size-sm);
+  justify-content: flex-end;
+  gap: var(--tl-space-3);
+  padding: var(--tl-space-6);
+}
+
+.export-footer-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--tl-space-3);
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.export-note {
+  margin: 0;
+}
+
+.modal-footer .button.icon-end {
+  /* No space token is 6. */
+  gap: 6px;
 }
 
 /* ── Editor ── */
@@ -1148,6 +1167,10 @@ form .field + .field.logo-field {
 .editor .segmented button,
 .editor .segmented-thumb {
   border-radius: 999px;
+}
+
+.editor .modal-close {
+  border-radius: var(--tl-radius-2);
 }
 
 .editor-body {
@@ -1412,12 +1435,27 @@ form .field + .field.logo-field {
   pointer-events: none;
   opacity: 0;
   visibility: hidden;
+  transition:
+    opacity 0.15s cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0s linear 0.15s;
 }
 
 .segmented button[data-tooltip]:hover::after,
 .segmented button[data-tooltip]:focus-visible::after {
   opacity: 1;
   visibility: visible;
+  /* No time token is 0.5s. Wait before the label appears. */
+  transition:
+    opacity 0.15s cubic-bezier(0.22, 1, 0.36, 1) 0.5s,
+    visibility 0s linear 0.5s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .segmented button[data-tooltip]::after,
+  .segmented button[data-tooltip]:hover::after,
+  .segmented button[data-tooltip]:focus-visible::after {
+    transition: none;
+  }
 }
 
 .color-palette {
@@ -2036,22 +2074,47 @@ form .field + .field.logo-field {
 
 .export-list {
   list-style: none;
-  margin: 0 0 var(--tl-space-4);
+  margin: 0;
   padding: 0;
   border: 1px solid var(--border);
   border-radius: var(--tl-radius-2);
+  overflow: hidden;
 }
 
 .export-item {
   display: flex;
+}
+
+.export-row {
+  display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--tl-space-5);
-  padding: var(--tl-space-4) var(--tl-space-4);
+  gap: var(--tl-space-4);
+  width: 100%;
+  padding: var(--tl-space-4);
+  padding-right: var(--tl-space-5);
+  border: none;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.export-row:hover:not(:disabled) {
+  background: var(--tl-color-hint);
+}
+
+.export-row:disabled {
+  cursor: default;
+  color: inherit;
+  opacity: 1;
 }
 
 .export-item + .export-item {
   border-top: 1px solid var(--border);
+}
+
+.export-info {
+  flex: 1;
+  min-width: 0;
 }
 
 .export-title {
@@ -2060,8 +2123,75 @@ form .field + .field.logo-field {
 
 .export-status {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
-  min-width: 160px;
+  flex-shrink: 0;
+  margin-left: auto;
+  color: var(--text);
+}
+
+.export-ring-track,
+.export-ring-fill {
+  fill: none;
+  stroke-width: 1.5;
+}
+
+.export-ring-track {
+  stroke: var(--border-strong);
+}
+
+.export-ring-fill {
+  stroke: var(--accent);
+  stroke-linecap: round;
+  transform: rotate(-90deg);
+  transform-origin: center;
+  transition: stroke-dashoffset 120ms linear;
+}
+
+.export-mark {
+  position: relative;
+  width: var(--tl-space-6);
+  height: var(--tl-space-6);
+  flex-shrink: 0;
+}
+
+.export-mark svg {
+  position: absolute;
+  inset: 0;
+  width: var(--tl-space-6);
+  height: var(--tl-space-6);
+}
+
+.export-mark .export-check {
+  /* 75% of the 20px mark. No space token is 15. */
+  inset: 12.5%;
+  width: 75%;
+  height: 75%;
+  color: var(--accent);
+}
+
+.export-download-slot {
+  display: flex;
+  width: var(--tl-space-5);
+  height: var(--tl-space-5);
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.export-download-slot svg {
+  width: var(--tl-space-5);
+  height: var(--tl-space-5);
+  opacity: 0;
+}
+
+.export-row:hover:not(:disabled) .export-download-slot svg,
+.export-row:focus-visible .export-download-slot svg {
+  opacity: 1;
+}
+
+.export-save {
+  display: flex;
+  gap: var(--tl-space-2);
 }
 
 .progress {

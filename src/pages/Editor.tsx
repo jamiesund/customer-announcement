@@ -8,7 +8,7 @@ import { Modal } from '../components/Modal'
 import { Stage } from '../components/Stage'
 import { hexToRgb } from '../lib/color'
 import { deleteProject, duplicateProject, getLogo, getProject, putLogo, updateProject } from '../lib/db'
-import { canExportVideo, renderThumbnail } from '../lib/export'
+import { canExportVideo, collectExportWriters, renderThumbnail, type ExportPick } from '../lib/export'
 import { ACCEPTED_TYPES, isAcceptedFile, logoPalettes, NEUTRAL_PALETTES, lowContrastShare, prepareLogo, themeForLogo, type PreparedLogo } from '../lib/logo'
 import { penFontFamily } from '../lib/penFonts'
 import { loadSampleLogo, SAMPLE_LOGOS } from '../lib/samples'
@@ -24,6 +24,7 @@ import {
   rollWallSeed,
   wallMotionOf,
   isPenPreset,
+  withStyleDefaults,
   PEN_CAPTION_LIMIT,
   PEN_CAPTIONS,
   type Format,
@@ -57,6 +58,9 @@ export function Editor() {
   const [logoError, setLogoError] = useState<string | null>(null)
   const [saveState, setSaveState] = useState<SaveState>('saved')
   const [exporting, setExporting] = useState(false)
+  const [exportPlan, setExportPlan] = useState<ExportPick | 'download' | undefined>(undefined)
+  const exportGen = useRef(0)
+  const exportAbort = useRef<AbortController | null>(null)
   const [dragOver, setDragOver] = useState(false)
   const [replacing, setReplacing] = useState(false)
   const [exportOpen, setExportOpen] = useState(false)
@@ -435,7 +439,7 @@ export function Editor() {
                 { value: 'arrows', label: 'Shapes' },
                 { value: 'wall', label: 'Frames' },
               ]}
-              onChange={(style) => update('style', style)}
+              onChange={(style) => setSettings((current) => (current ? withStyleDefaults(current, style) : current))}
             />
             {settings.style === 'wall' && (
               <>
@@ -624,7 +628,7 @@ export function Editor() {
                           aria-controls="export-more"
                           onClick={() => setMoreOpen((open) => !open)}
                         >
-                          More
+                          More sizes
                           <ChevronIcon />
                         </button>
                         {moreOpen && (
@@ -650,8 +654,26 @@ export function Editor() {
                       disabled={!logo || exportCount === 0 || !exportSupported}
                       title={!exportSupported ? 'Video export needs a recent version of Chrome, Edge or Safari' : undefined}
                       onClick={() => {
-                        setExportOpen(false)
-                        setExporting(true)
+                        const generation = ++exportGen.current
+                        exportAbort.current?.abort()
+                        const controller = new AbortController()
+                        exportAbort.current = controller
+                        const formats = selectedFormats
+                        // Ask for the files before opening the list. Updating the page while a
+                        // save prompt is open makes the browser cancel it, and every video is skipped.
+                        void collectExportWriters(name, formats, () => exportGen.current === generation && !controller.signal.aborted)
+                          .then((plan) => {
+                            if (exportGen.current !== generation) {
+                              if (plan !== 'download') void Promise.all(plan.writers.map((writer) => writer.cancel()))
+                              return
+                            }
+                            setExportOpen(false)
+                            setExportPlan(plan)
+                            setExporting(true)
+                          })
+                          .catch(() => {
+                            if (exportGen.current === generation) setExportPlan('download')
+                          })
                       }}
                     >
                       {exportLabel}
@@ -685,7 +707,16 @@ export function Editor() {
           settings={settings}
           logo={logo}
           formats={selectedFormats}
-          onClose={() => setExporting(false)}
+          plan={exportPlan}
+          signal={exportAbort.current?.signal}
+          onClose={() => {
+            exportGen.current += 1
+            exportAbort.current?.abort()
+            const plan = exportPlan
+            setExporting(false)
+            setExportPlan(undefined)
+            if (plan && plan !== 'download') void Promise.all(plan.writers.map((writer) => writer.cancel()))
+          }}
         />
       )}
       {confirmingDelete && (
@@ -768,7 +799,7 @@ function FormatOption({ format, checked, onChange }: { format: Format; checked: 
       <span className="format-text">
         <span className="format-title">{format.label}</span>
         <span className="format-use field-label">
-          {format.ratio} · {format.width}×{format.height}
+          {format.ratio} · {format.width} × {format.height}
         </span>
       </span>
       <input type="checkbox" checked={checked} onChange={onChange} />
