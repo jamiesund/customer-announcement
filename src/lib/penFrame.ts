@@ -1,13 +1,13 @@
+import { paintBackdrop } from './backdrop'
 import type { PreparedLogo } from './logo'
 import { PEN_LINE_HEIGHT, penFont } from './penFonts'
-import { PEN_INK, drawFreehand } from './penInk'
+import { drawFreehand } from './penInk'
 import { cumulativeLengths, pointAlong, traceAlpha, type Pt } from './penTrace'
 import { penIntro } from './penText'
 import { drawTldrawToolbar, toolbarBox } from './penToolbar'
-import { shadowLayers, tokens } from './tokens'
+import { shadowLayers, tokens, type ThemeColors } from './tokens'
 import { LOOP_SECONDS, captionFontOf, introWhenOf, type CaptionFont, type IntroWhen, type Settings } from './types'
 
-const CANVAS = tokens.color.background
 /** Seconds before the first action, so the opening matches the blank end of the loop. */
 const TYPE_LEAD = 0.16
 /** Seconds between the intro appearing and the pen, or between the filled logo and the intro. */
@@ -44,6 +44,7 @@ export function renderPenFrame(
   phase: number,
   settings: Settings,
   logo: PreparedLogo | null,
+  theme: ThemeColors,
 ) {
   const p = ((phase % 1) + 1) % 1
   const intro = penIntro(settings.captionText)
@@ -51,8 +52,7 @@ export function renderPenFrame(
   const when = introWhenOf(settings.introWhen)
   const contours = logo ? logoContours(logo) : []
   ctx.save()
-  ctx.fillStyle = CANVAS
-  ctx.fillRect(0, 0, W, H)
+  paintBackdrop(ctx, W, H, theme)
 
   const scene = layout(ctx, W, H, settings, logo, intro, font)
   const journey = buildJourney(logo, contours, scene, intro, !!logo, when)
@@ -64,16 +64,16 @@ export function renderPenFrame(
   const alpha = presence(p, journey.fade0, journey.fade1)
   const textAlpha = shown ? easeInQuad(span(p, journey.type0, journey.type0 + TEXT_FADE / LOOP_SECONDS)) * alpha : 0
 
-  if (textAlpha > 0.001 && scene.textSize > 0) drawTyped(ctx, shown, scene, textAlpha)
+  if (textAlpha > 0.001 && scene.textSize > 0) drawTyped(ctx, shown, scene, textAlpha, theme.ink)
   if (alpha > 0 && logo && scene.logoW > 0) {
-    drawLogo(ctx, logo, journey.segs, dist, scene, fillT, alpha)
+    drawLogo(ctx, logo, journey.segs, dist, scene, fillT, alpha, theme.ink)
   }
 
-  drawTldrawToolbar(ctx, W, H, 'pen', 0)
+  drawTldrawToolbar(ctx, W, H, 'pen', 0, 'arrow', theme)
 
   const drawing = p >= journey.draw0 && fillT <= 0 && settled <= 0
   const tip = drawing ? tipAt(journey.segs, dist) : null
-  if (tip) drawCrosshair(ctx, tip.x, tip.y, toolbarBox(W, H).scale)
+  if (tip) drawCrosshair(ctx, tip.x, tip.y, toolbarBox(W, H).scale, theme)
   ctx.restore()
 }
 
@@ -191,11 +191,11 @@ function buildJourney(
   return { segs, total: cursor, ...schedule(text, hasLogo && segs.length > 0, when) }
 }
 
-function drawTyped(ctx: CanvasRenderingContext2D, shown: string, scene: Scene, alpha: number) {
+function drawTyped(ctx: CanvasRenderingContext2D, shown: string, scene: Scene, alpha: number, ink: string) {
   ctx.save()
   ctx.globalAlpha = alpha
   ctx.font = penFont(scene.font, scene.textSize)
-  ctx.fillStyle = PEN_INK
+  ctx.fillStyle = ink
   ctx.textAlign = 'left'
   ctx.textBaseline = 'middle'
   ctx.fillText(shown, scene.textX, scene.textY + scene.textH / 2)
@@ -288,12 +288,13 @@ function drawLogo(
   scene: Scene,
   fillT: number,
   alpha: number,
+  ink: string,
 ) {
   const hasColor = logo.brandColors.length > 0
   const reveal = clamp(fillT)
 
   ctx.save()
-  ctx.fillStyle = PEN_INK
+  ctx.fillStyle = ink
   ctx.globalAlpha = (1 - reveal) * alpha
   drawInk(ctx, segs, 0, segs.length, dist, scene.logoStroke)
   ctx.restore()
@@ -390,7 +391,7 @@ function prefix(seg: Seg, dist: number): Pt[] {
 const CROSS_HALO = new Path2D('m25 16h-6.01v-6h-2.98v6h-6.01v3h6.01v6h2.98v-6h6.01z')
 const CROSS_INK = new Path2D('m23.9902 17.0103h-6v-6.01h-.98v6.01h-6v.98h6v6.01h.98v-6.01h6z')
 
-function drawCrosshair(ctx: CanvasRenderingContext2D, x: number, y: number, scale: number) {
+function drawCrosshair(ctx: CanvasRenderingContext2D, x: number, y: number, scale: number, theme: ThemeColors) {
   ctx.save()
   ctx.translate(x, y)
   ctx.scale(scale, scale)
@@ -399,10 +400,10 @@ function drawCrosshair(ctx: CanvasRenderingContext2D, x: number, y: number, scal
   ctx.shadowOffsetX = 1
   ctx.shadowOffsetY = 1
   ctx.shadowBlur = 1.2
-  ctx.fillStyle = tokens.color.panelContrast
+  ctx.fillStyle = theme.cursorEdge
   ctx.fill(CROSS_HALO)
   ctx.shadowColor = 'transparent'
-  ctx.fillStyle = tokens.shape.black
+  ctx.fillStyle = theme.cursorInk
   ctx.fill(CROSS_INK)
   ctx.restore()
 }

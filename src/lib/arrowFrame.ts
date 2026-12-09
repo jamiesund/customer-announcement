@@ -1,15 +1,15 @@
 import badgeUrl from '../assets/made-with-tldraw.png'
-import type { PreparedLogo } from './logo'
+import { paintBackdrop } from './backdrop'
+import { whiteInk, type PreparedLogo } from './logo'
 import { drawTldrawToolbar, toolbarBox } from './penToolbar'
-import { tokens } from './tokens'
+import { themes, type ThemeColors } from './tokens'
 import { arrowCountOf, shapeColorOf, shapeOf, LOOP_SECONDS, type Settings, type ShapeKind } from './types'
-
-const CANVAS = tokens.color.background
 
 /** Official mark, 1024×341. */
 const BADGE_ASPECT = 1024 / 341
 
 let badgeImage: HTMLImageElement | null = null
+let badgeWhite: HTMLCanvasElement | null = null
 let badgeReady: Promise<void> | null = null
 
 /** Resolves once the Made with tldraw mark can be drawn. */
@@ -20,6 +20,7 @@ export function whenBadgeReady(): Promise<void> {
       const img = new Image()
       img.onload = () => {
         badgeImage = img
+        badgeWhite = whiteInk(img, img.naturalWidth || img.width, img.naturalHeight || img.height)
         resolve()
       }
       img.onerror = () => reject(new Error('The Made with tldraw mark could not be loaded.'))
@@ -55,12 +56,12 @@ export function renderArrowFrame(
   phase: number,
   settings: Settings,
   logo: PreparedLogo | null,
+  theme: ThemeColors,
   seed = 1,
 ) {
   const p = ((phase % 1) + 1) % 1
   ctx.save()
-  ctx.fillStyle = CANVAS
-  ctx.fillRect(0, 0, W, H)
+  paintBackdrop(ctx, W, H, theme)
 
   const shape = shapeOf(settings.shape)
   const color = shapeColorOf(shape, settings.shapeColors).hex
@@ -90,11 +91,11 @@ export function renderArrowFrame(
   if (badge > 0.001) {
     ctx.save()
     ctx.globalAlpha = badge
-    drawBadge(ctx, scene.badgeX, scene.badgeY, scene.badge)
+    drawBadge(ctx, scene.badgeX, scene.badgeY, scene.badge, theme)
     ctx.restore()
   }
 
-  drawTldrawToolbar(ctx, W, H, shape, 0)
+  drawTldrawToolbar(ctx, W, H, shape, 0, 'arrow', theme)
   ctx.restore()
 }
 
@@ -901,11 +902,12 @@ function measureBadge(h: number): BadgeMetrics {
   return { w: h * BADGE_ASPECT, h }
 }
 
-function drawBadge(ctx: CanvasRenderingContext2D, x: number, y: number, badge: BadgeMetrics) {
-  if (!badgeImage) return
+function drawBadge(ctx: CanvasRenderingContext2D, x: number, y: number, badge: BadgeMetrics, theme: ThemeColors) {
+  const image = theme.background === themes.dark.background ? badgeWhite : badgeImage
+  if (!image) return
   ctx.save()
   ctx.imageSmoothingQuality = 'high'
-  ctx.drawImage(badgeImage, x, y, badge.w, badge.h)
+  ctx.drawImage(image, x, y, badge.w, badge.h)
   ctx.restore()
 }
 

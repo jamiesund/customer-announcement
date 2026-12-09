@@ -6,11 +6,12 @@ import { TldrawMark } from '../components/TldrawLogo'
 import { hexToRgb } from '../lib/color'
 import { deleteProject, duplicateProject, getLogo, listProjects, updateProject } from '../lib/db'
 import { renderThumbnail } from '../lib/export'
-import { logoPalettes, lowContrastShare, NEUTRAL_PALETTES, prepareLogo, type PreparedLogo } from '../lib/logo'
+import { logoPalettes, lowContrastShare, NEUTRAL_PALETTES, prepareLogo, themeForLogo, type PreparedLogo } from '../lib/logo'
 import { renderFrame, rollArrowSeed } from '../lib/render'
 import { loadSampleLogo, SAMPLE_LOGOS, type SampleLogo } from '../lib/samples'
 import {
   DEFAULT_SETTINGS,
+  themeOf,
   LOOP_SECONDS,
   rollWallSeed,
   type AnimationStyle,
@@ -21,6 +22,7 @@ import {
   type ShapeKind,
   type WallMotion,
 } from '../lib/types'
+import { themes } from '../lib/tokens'
 
 export function Dashboard() {
   const [projects, setProjects] = useState<ProjectRecord[] | null>(null)
@@ -440,7 +442,7 @@ function ExampleCard({ spec, sample, onUse }: { spec: ExampleSpec; sample: Sampl
       onMouseEnter={() => setPlaying(true)}
       onMouseLeave={() => setPlaying(false)}
     >
-      <div className="thumb" style={{ background: settings?.bgColor }}>
+      <div className="thumb" style={{ background: themes[themeOf(settings?.theme)].background }}>
         {thumbUrl ? <img src={thumbUrl} alt="" /> : <span className="thumb-empty">Loading</span>}
         {logo && settings && <canvas ref={canvasRef} className={`thumb-live ${playing ? 'playing' : ''}`} />}
       </div>
@@ -476,6 +478,7 @@ function exampleSettings(logo: PreparedLogo, spec: ExampleSpec): Settings {
     bgColor: palette.bgColor,
     bgColor2: palette.bgColor2,
     accentColor: palette.accentColor,
+    theme: themeForLogo(logo.image),
   }
 }
 
@@ -583,7 +586,7 @@ function ProjectCard({ project, onChange }: { project: ProjectRecord; onChange: 
       onMouseLeave={() => setPlaying(false)}
     >
       <Link to={`/p/${project.id}`} className="card-link">
-        <div className="thumb" style={{ background: project.settings.bgColor }}>
+        <div className="thumb" style={{ background: themes[themeOf(project.settings.theme)].background }}>
           {thumbUrl ? <img src={thumbUrl} alt="" /> : <span className="thumb-empty">No logo yet</span>}
           {thumbUrl && <canvas ref={canvasRef} className={`thumb-live ${playing ? 'playing' : ''}`} />}
         </div>

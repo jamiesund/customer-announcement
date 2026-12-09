@@ -9,8 +9,8 @@
   --accent: var(--tl-color-primary);
   --accent-soft: var(--tl-color-selection-fill);
   --danger: var(--tl-color-shape-red);
-  --warning-bg: var(--tl-color-shape-yellow);
-  --warning-border: var(--tl-color-shape-orange);
+  --warning-bg: var(--tl-color-shape-red);
+  --warning-border: var(--tl-color-shape-red);
   --radius: var(--tl-radius-button);
   --sidebar: 320px;
   --font: var(--tl-font-ui);
@@ -1481,6 +1481,7 @@ form .field + .field {
   margin: 0;
   padding: var(--tl-space-3) var(--tl-space-4);
   font-size: var(--tl-font-size-sm);
+  color: var(--tl-color-on-primary);
   background: var(--warning-bg);
   border: 1px solid var(--warning-border);
   border-radius: var(--tl-radius-2);
@@ -1490,6 +1491,30 @@ form .field + .field {
   display: flex;
   gap: var(--tl-space-5);
   margin-top: var(--tl-space-2);
+}
+
+.theme-note {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--tl-space-3);
+  margin: 0;
+  padding: var(--tl-space-3) var(--tl-space-4);
+  font-size: var(--tl-font-size-sm);
+  color: var(--tl-color-text-0);
+  background: var(--tl-color-low);
+  border-radius: var(--tl-radius-2);
+}
+
+.theme-note button {
+  flex: none;
+  border: none;
+  padding: 0;
+  background: transparent;
+  color: var(--tl-color-text-3);
+  font-size: var(--tl-font-size-md);
+  line-height: 1;
+  cursor: pointer;
 }
 
 .formats {

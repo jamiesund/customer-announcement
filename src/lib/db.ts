@@ -5,6 +5,7 @@ import {
   captionFontOf,
   introWhenOf,
   wallMotionOf,
+  themeOf,
   rollWallSeed,
   shapeOf,
   type AnimationStyle,
@@ -72,6 +73,7 @@ export async function getProject(id: string): Promise<ProjectRecord | undefined>
       introWhen: introWhenOf(p.settings.introWhen),
       captionFont: captionFontOf(p.settings.captionFont),
       wallMotion: wallMotionOf(p.settings.wallMotion),
+      theme: themeOf(p.settings.theme),
     },
   }
 }

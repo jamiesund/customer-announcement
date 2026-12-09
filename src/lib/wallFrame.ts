@@ -1,14 +1,13 @@
-import { prepareLogo, type PreparedLogo } from './logo'
+import { paintBackdrop } from './backdrop'
+import { prepareLogo, whiteInk, type PreparedLogo } from './logo'
 import { drawTldrawToolbar } from './penToolbar'
-import { tokens } from './tokens'
+import { themes, tokens, type ThemeColors } from './tokens'
 import { LOOP_SECONDS, PEN_CAPTION_LIMIT, wallMotionOf, wallSeedOf, type IntroWhen, type Settings, type WallMotion } from './types'
 
-const CANVAS = tokens.color.background
-const CARD = tokens.color.panelContrast
-const BORDER = tokens.color.lowBorder
 const SELECT_BORDER = tokens.color.primary
-const LABEL = tokens.color.text3
 const UI_FONT = tokens.font.ui
+
+let paint: ThemeColors = themes.light
 
 /** Frame height as a fraction of the short side. Width is 16:9. */
 const FRAME_H = 1 / 3.2
@@ -71,6 +70,8 @@ const MOVE_HOT = 16
 
 interface Mark {
   image: CanvasImageSource
+  /** Same mark, ink painted white, for the dark canvas. */
+  white: HTMLCanvasElement
   width: number
   height: number
 }
@@ -150,7 +151,12 @@ async function loadMark(url: string): Promise<Mark | null> {
     const response = await fetch(url)
     if (!response.ok) return null
     const prepared = await prepareLogo(await response.blob())
-    return { image: prepared.image, width: prepared.width, height: prepared.height }
+    return {
+      image: prepared.image,
+      white: whiteInk(prepared.image, prepared.width, prepared.height),
+      width: prepared.width,
+      height: prepared.height,
+    }
   } catch {
     return null
   }
@@ -183,7 +189,9 @@ export function renderWallFrame(
   phase: number,
   settings: Settings,
   logo: PreparedLogo | null,
+  theme: ThemeColors,
 ) {
+  paint = theme
   const p = ((phase % 1) + 1) % 1
   const t = p * LOOP_SECONDS
   const motion = wallMotionOf(settings.wallMotion)
@@ -191,8 +199,7 @@ export function renderWallFrame(
   const camera = cameraAt(t, box, motion, W, H)
 
   ctx.save()
-  ctx.fillStyle = CANVAS
-  ctx.fillRect(0, 0, W, H)
+  paintBackdrop(ctx, W, H, paint)
   ctx.imageSmoothingQuality = 'high'
 
   ctx.save()
@@ -227,7 +234,7 @@ export function renderWallFrame(
 
   ctx.restore()
 
-  drawTldrawToolbar(ctx, W, H, 'select', 0, 'rectangle')
+  drawTldrawToolbar(ctx, W, H, 'select', 0, 'rectangle', paint)
 
   if (logo && carried && travel && carried.w > 0) {
     const opacity = customerOpacity(t, beats, motion)
@@ -478,8 +485,8 @@ function drawCards(
 ) {
   const border = Math.max(Math.min(W, H) / 640, 1 / box.zoomIn)
 
-  ctx.fillStyle = CARD
-  ctx.strokeStyle = BORDER
+  ctx.fillStyle = paint.card
+  ctx.strokeStyle = paint.cardBorder
   ctx.lineWidth = border
   for (const slot of box.slots) {
     const { x, y } = frameOrigin(slot.col, slot.row, box)
@@ -548,8 +555,8 @@ function drawHorizontalStrip(
   const col1 = Math.ceil((camera.panX + half) / box.pitchX) + 1
   const border = Math.max(W / 640, 1 / camera.zoom)
 
-  ctx.fillStyle = CARD
-  ctx.strokeStyle = BORDER
+  ctx.fillStyle = paint.card
+  ctx.strokeStyle = paint.cardBorder
   ctx.lineWidth = border
   for (let row = -GRID; row <= GRID; row++) {
     for (let col = col0; col <= col1; col++) {
@@ -570,7 +577,7 @@ function drawHorizontalStrip(
         const fitted = fitByArea(mark.width, mark.height, box, LOGO_AREA)
         if (fitted.w <= 0) continue
         const { x, y } = frameOrigin(col, row, box)
-        ctx.drawImage(mark.image, x + (box.frameW - fitted.w) / 2, y + (box.frameH - fitted.h) / 2, fitted.w, fitted.h)
+        ctx.drawImage(markSource(mark), x + (box.frameW - fitted.w) / 2, y + (box.frameH - fitted.h) / 2, fitted.w, fitted.h)
       }
     }
   }
@@ -633,8 +640,8 @@ function drawDiagonalField(
   const row1 = Math.ceil((camera.panY + halfH) / box.pitchY) + 1
   const border = Math.max(Math.min(W, H) / 640, 1 / camera.zoom)
 
-  ctx.fillStyle = CARD
-  ctx.strokeStyle = BORDER
+  ctx.fillStyle = paint.card
+  ctx.strokeStyle = paint.cardBorder
   ctx.lineWidth = border
   for (let row = row0; row <= row1; row++) {
     for (let col = col0; col <= col1; col++) {
@@ -673,7 +680,7 @@ function drawDiagonalField(
       ctx.fillRect(x, y, box.frameW, box.frameH)
       ctx.strokeRect(x, y, box.frameW, box.frameH)
       if (mark && fitted) {
-        ctx.drawImage(mark.image, x + (box.frameW - fitted.w) / 2, y + (box.frameH - fitted.h) / 2, fitted.w, fitted.h)
+        ctx.drawImage(markSource(mark), x + (box.frameW - fitted.w) / 2, y + (box.frameH - fitted.h) / 2, fitted.w, fitted.h)
       }
     }
   }
@@ -720,6 +727,10 @@ function rowMarkIndex(col: number, row: number): number {
   return 0
 }
 
+function markSource(mark: Mark): CanvasImageSource {
+  return paint.background === themes.dark.background ? mark.white : mark.image
+}
+
 function drawWallMarks(ctx: CanvasRenderingContext2D, box: FrameBox, opacity: number, seed: number) {
   const loaded = marks
   if (!loaded || loaded.length === 0) return
@@ -735,7 +746,7 @@ function drawWallMarks(ctx: CanvasRenderingContext2D, box: FrameBox, opacity: nu
     const fitted = fitByArea(mark.width, mark.height, box, LOGO_AREA)
     if (fitted.w <= 0) continue
     const { x, y } = frameOrigin(cell.col, cell.row, box)
-    ctx.drawImage(mark.image, x + (box.frameW - fitted.w) / 2, y + (box.frameH - fitted.h) / 2, fitted.w, fitted.h)
+    ctx.drawImage(markSource(mark), x + (box.frameW - fitted.w) / 2, y + (box.frameH - fitted.h) / 2, fitted.w, fitted.h)
   }
   ctx.restore()
 }
@@ -747,7 +758,7 @@ function drawCustomerLabel(ctx: CanvasRenderingContext2D, W: number, box: FrameB
   const { x, y } = frameOrigin(col, row, box)
   let size = Math.min(box.gapY * 0.21, box.frameH * 0.08)
   ctx.save()
-  ctx.fillStyle = LABEL
+  ctx.fillStyle = paint.label
   ctx.textAlign = 'left'
   ctx.textBaseline = 'bottom'
   ctx.font = `${tokens.font.weight} ${size}px ${UI_FONT}`
@@ -839,9 +850,9 @@ function drawCursor(ctx: CanvasRenderingContext2D, W: number, H: number, camera:
   ctx.translate(screen.x, screen.y)
   ctx.scale(size / MOVE_BOX, size / MOVE_BOX)
   ctx.translate(-MOVE_HOT, -MOVE_HOT)
-  ctx.fillStyle = tokens.color.panelContrast
+  ctx.fillStyle = paint.cursorEdge
   ctx.fill(MOVE_CURSOR_EDGE)
-  ctx.fillStyle = tokens.color.text
+  ctx.fillStyle = paint.cursorInk
   for (const path of MOVE_CURSOR) ctx.fill(path)
   ctx.restore()
 }
