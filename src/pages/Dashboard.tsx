@@ -477,7 +477,7 @@ function exampleSettings(logo: PreparedLogo, spec: ExampleSpec): Settings {
     shape: spec.shape,
     introWhen: spec.introWhen,
     wallMotion: spec.wallMotion,
-    captionText: spec.style === 'arrows' ? '' : 'Welcome on board',
+    captionText: spec.style === 'pen' ? 'New SDK customer' : spec.style === 'arrows' ? '' : 'Welcome on board',
     wallSeed: rollWallSeed(),
     bgColor: palette.bgColor,
     bgColor2: palette.bgColor2,

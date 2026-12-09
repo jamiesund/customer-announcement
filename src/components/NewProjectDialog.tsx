@@ -97,6 +97,12 @@ export function NewProjectDialog({
       const prepared = logoFile ? (preview ?? (await prepareLogo(logoFile))) : null
       const project = await createProject(name)
       let settings = template ? { ...project.settings, ...template } : project.settings
+      settings = {
+        ...settings,
+        captionText:
+          settings.style === 'pen' ? 'New SDK customer' : settings.style === 'wall' ? 'Welcome on board' : '',
+        ...(settings.style === 'pen' ? { captionFont: 'draw' as const, introWhen: 'after' as const } : {}),
+      }
       if (logoFile && prepared) {
         await putLogo(project.id, logoFile)
         settings = withLogoColors(settings, prepared)

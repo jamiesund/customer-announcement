@@ -194,7 +194,7 @@ export function Stage({
           onMouseLeave={hidePreviewTip}
         >
           <div className="stage-caption">
-            {format.label} · {format.width}×{format.height}
+            {format.label} · {format.width} × {format.height}
           </div>
           <canvas ref={canvasRef} style={{ width: cssW, height: cssH }} aria-label="Preview only" />
           <div ref={tipRef} className="stage-tip" role="tooltip">

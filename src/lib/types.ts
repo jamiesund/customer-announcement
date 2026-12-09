@@ -171,16 +171,36 @@ export interface Palette {
   accentColor: string
 }
 
+/** Captions an effect sets itself. Anything else is a choice the user made. */
+const STOCK_CAPTIONS = new Set(['', 'Welcome on board', 'New SDK customer'])
+
+/** Draw and Frames start with a caption. A caption the user edited is left alone. */
+export function withStyleDefaults(settings: Settings, style: AnimationStyle): Settings {
+  if (style === settings.style) return settings
+  const next: Settings = { ...settings, style }
+  if (!STOCK_CAPTIONS.has(settings.captionText.trim())) return next
+  if (style === 'pen') {
+    next.captionText = 'New SDK customer'
+    // Shapes hides Appear, so a leftover Before is still the old default.
+    if (settings.style === 'arrows' && settings.introWhen === 'before') next.introWhen = 'after'
+    return next
+  }
+  if (style === 'wall') {
+    next.captionText = 'Welcome on board'
+  }
+  return next
+}
+
 export const DEFAULT_SETTINGS: Settings = {
   logoScale: 0.4,
   theme: 'light',
   bgColor: '#f7f7f5',
   bgColor2: '#e6e6e1',
   accentColor: '#3a3a3c',
-  captionText: '',
+  captionText: 'New SDK customer',
   captionFont: 'draw',
   captionSize: 'medium',
-  introWhen: 'before',
+  introWhen: 'after',
   style: 'pen',
   shape: 'arrow',
   shapeColors: {},
