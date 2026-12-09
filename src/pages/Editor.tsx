@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ColorPalette, DirectionIcon, Field, Section, Segmented, SegmentedTrack, ShapeIcon, Slider } from '../components/controls'
 import { TldrawMark } from '../components/TldrawLogo'
 import { ExportDialog } from '../components/ExportDialog'
+import { LogoThumb } from '../components/LogoThumb'
 import { Modal } from '../components/Modal'
 import { Stage } from '../components/Stage'
 import { hexToRgb } from '../lib/color'
@@ -773,23 +774,6 @@ function FormatOption({ format, checked, onChange }: { format: Format; checked: 
       <input type="checkbox" checked={checked} onChange={onChange} />
     </label>
   )
-}
-
-function LogoThumb({ logo }: { logo: PreparedLogo }) {
-  const ref = useRef<HTMLCanvasElement>(null)
-  useEffect(() => {
-    const c = ref.current!
-    const size = 80
-    c.width = size
-    c.height = size
-    const ctx = c.getContext('2d')!
-    ctx.clearRect(0, 0, size, size)
-    const k = Math.min((size * 0.8) / logo.width, (size * 0.8) / logo.height)
-    const w = logo.width * k
-    const h = logo.height * k
-    ctx.drawImage(logo.image, (size - w) / 2, (size - h) / 2, w, h)
-  }, [logo])
-  return <canvas ref={ref} />
 }
 
 /**

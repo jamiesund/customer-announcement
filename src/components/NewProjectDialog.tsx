@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { LogoThumb } from './LogoThumb'
 import { hexToRgb } from '../lib/color'
 import { createProject, putLogo, updateProject } from '../lib/db'
 import { renderThumbnail } from '../lib/export'
@@ -29,22 +30,39 @@ export function NewProjectDialog({
   const [name, setName] = useState('')
   const [logoFile, setLogoFile] = useState<File | null>(null)
   const [uploadedName, setUploadedName] = useState<string | null>(null)
+  const [preview, setPreview] = useState<PreparedLogo | null>(null)
   const [sampleName, setSampleName] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [dragOver, setDragOver] = useState(false)
+  const [replacing, setReplacing] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
+  const previewRequest = useRef(0)
   const navigate = useNavigate()
 
-  function chooseFile(file: File) {
+  async function chooseFile(file: File) {
     if (!isAcceptedFile(file)) {
       setError('Please choose an SVG or PNG file.')
       return
     }
+    const request = ++previewRequest.current
     setError(null)
     setLogoFile(file)
     setUploadedName(file.name)
     setSampleName('')
+    setPreview(null)
+    try {
+      const prepared = await prepareLogo(file)
+      if (request !== previewRequest.current) return
+      setPreview(prepared)
+      setReplacing(false)
+    } catch (e) {
+      if (request !== previewRequest.current) return
+      setLogoFile(null)
+      setUploadedName(null)
+      setPreview(null)
+      setError((e as Error).message)
+    }
   }
 
   async function chooseSample(fileName: string) {
@@ -57,10 +75,14 @@ export function NewProjectDialog({
     if (!sample) return
     try {
       const file = await loadSampleLogo(sample)
+      const prepared = await prepareLogo(file)
+      previewRequest.current += 1
       setError(null)
       setLogoFile(file)
-      setUploadedName(null)
+      setUploadedName(file.name)
+      setPreview(prepared)
       setSampleName(fileName)
+      setReplacing(false)
     } catch (e) {
       setError((e as Error).message)
     }
@@ -72,8 +94,7 @@ export function NewProjectDialog({
     setBusy(true)
     setError(null)
     try {
-      let prepared: PreparedLogo | null = null
-      if (logoFile) prepared = await prepareLogo(logoFile)
+      const prepared = logoFile ? (preview ?? (await prepareLogo(logoFile))) : null
       const project = await createProject(name)
       let settings = template ? { ...project.settings, ...template } : project.settings
       if (logoFile && prepared) {
@@ -118,53 +139,62 @@ export function NewProjectDialog({
               e.target.value = ''
             }}
           />
-          {uploadedName ? (
-            <div className="logo-choice">
+          {uploadedName && (
+            <button
+              type="button"
+              className={`logo-file${replacing ? ' replacing' : ''}`}
+              aria-expanded={replacing}
+              onClick={() => setReplacing((open) => !open)}
+            >
+              <span className="logo-file-thumb">{preview && <LogoThumb logo={preview} />}</span>
               <span className="logo-file-name" title={uploadedName}>
                 {uploadedName}
               </span>
-              <button type="button" className="button small" onClick={() => fileInput.current?.click()}>
-                Replace
-              </button>
-            </div>
-          ) : (
-            <button
-              type="button"
-              className={`logo-drop${dragOver ? ' drag-over' : ''}`}
-              onClick={() => fileInput.current?.click()}
-              onDragOver={(e) => {
-                e.preventDefault()
-                setDragOver(true)
-              }}
-              onDragLeave={(e) => {
-                if (e.currentTarget.contains(e.relatedTarget as Node)) return
-                setDragOver(false)
-              }}
-              onDrop={(e) => {
-                e.preventDefault()
-                setDragOver(false)
-                const file = e.dataTransfer.files[0]
-                if (file) chooseFile(file)
-              }}
-            >
-              <UploadIcon />
-              <strong>Upload logo</strong>
-              <span>SVG or transparent PNG are best</span>
-              <span>Drop it here</span>
+              <span className="logo-file-edit" aria-hidden>
+                <PencilIcon />
+              </span>
             </button>
           )}
-          {SAMPLE_LOGOS.length > 0 && (
-            <>
-              <span className="logo-or">or</span>
-              <select className="input" aria-label="Try sample" value={sampleName} onChange={(e) => chooseSample(e.target.value)}>
-              <option value="">Try sample</option>
-              {SAMPLE_LOGOS.map((s) => (
-                <option key={s.fileName} value={s.fileName}>
-                  {s.name}
-                </option>
-              ))}
-              </select>
-            </>
+          {(!uploadedName || replacing) && (
+            <div className="logo-picker">
+              <button
+                type="button"
+                className={`logo-drop${dragOver ? ' drag-over' : ''}`}
+                onClick={() => fileInput.current?.click()}
+                onDragOver={(e) => {
+                  e.preventDefault()
+                  setDragOver(true)
+                }}
+                onDragLeave={(e) => {
+                  if (e.currentTarget.contains(e.relatedTarget as Node)) return
+                  setDragOver(false)
+                }}
+                onDrop={(e) => {
+                  e.preventDefault()
+                  setDragOver(false)
+                  const file = e.dataTransfer.files[0]
+                  if (file) chooseFile(file)
+                }}
+              >
+                <UploadIcon />
+                <strong>Upload logo</strong>
+                <span>SVG or transparent PNG are best</span>
+                <span>Drop it here</span>
+              </button>
+              {SAMPLE_LOGOS.length > 0 && (
+                <>
+                  <span className="logo-or">or</span>
+                  <select className="input" aria-label="Try sample" value={sampleName} onChange={(e) => chooseSample(e.target.value)}>
+                    <option value="">Try sample</option>
+                    {SAMPLE_LOGOS.map((s) => (
+                      <option key={s.fileName} value={s.fileName}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </select>
+                </>
+              )}
+            </div>
           )}
           {error && <p className="error small">{error}</p>}
         </div>
@@ -179,6 +209,15 @@ export function NewProjectDialog({
         </div>
       </form>
     </Modal>
+  )
+}
+
+function PencilIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden>
+      <path d="M15.0294 3.82353L4.73262 14.1203C4.43786 14.4151 4.24257 14.7946 4.17404 15.2057L3.25 20.75L8.79426 19.826C9.20544 19.7574 9.58492 19.5621 9.87968 19.2674L20.1765 8.97059C21.5978 7.54927 21.5978 5.24485 20.1765 3.82353C18.7552 2.40221 16.4507 2.40221 15.0294 3.82353Z" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M14 5L19 10" stroke="currentColor" strokeWidth="1.5" />
+    </svg>
   )
 }
 

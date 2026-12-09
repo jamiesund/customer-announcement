@@ -107,15 +107,6 @@ export function Dashboard() {
       <main className="dashboard-main">
         {projects === null ? null : projects.length === 0 ? (
           <div className="empty">
-            <svg className="empty-mark" viewBox="0 0 24 24" fill="none" aria-hidden>
-              <path
-                d="M4.75 3.75H19.25M4.75 20.25H19.25C20.3546 20.25 21.25 19.3546 21.25 18.25V8.25C21.25 7.14543 20.3546 6.25 19.25 6.25H4.75C3.64543 6.25 2.75 7.14543 2.75 8.25V18.25C2.75 19.3546 3.64543 20.25 4.75 20.25ZM10.75 10.75V15.75L14 13.25L10.75 10.75Z"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
             <h2>Turn customer logos into short videos</h2>
             <p>Choose a template below or get started here.</p>
             <button className="button primary pill icon-end" onClick={() => openNew()}>
