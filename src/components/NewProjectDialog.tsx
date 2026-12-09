@@ -105,7 +105,7 @@ export function NewProjectDialog({
             onChange={(e) => setName(e.target.value)}
           />
         </label>
-        <div className="field">
+        <div className="field logo-field">
           <span className="field-label">Logo</span>
           <input
             ref={fileInput}
@@ -147,6 +147,7 @@ export function NewProjectDialog({
                 if (file) chooseFile(file)
               }}
             >
+              <UploadIcon />
               <strong>Upload logo</strong>
               <span>SVG or transparent PNG are best</span>
               <span>Drop it here</span>
@@ -155,8 +156,8 @@ export function NewProjectDialog({
           {SAMPLE_LOGOS.length > 0 && (
             <>
               <span className="logo-or">or</span>
-              <select className="input" aria-label="Use a sample logo" value={sampleName} onChange={(e) => chooseSample(e.target.value)}>
-              <option value="">Use a sample logo…</option>
+              <select className="input" aria-label="Try sample" value={sampleName} onChange={(e) => chooseSample(e.target.value)}>
+              <option value="">Try sample</option>
               {SAMPLE_LOGOS.map((s) => (
                 <option key={s.fileName} value={s.fileName}>
                   {s.name}
@@ -168,15 +169,35 @@ export function NewProjectDialog({
           {error && <p className="error small">{error}</p>}
         </div>
         <div className="modal-actions">
-          <button type="button" className="button" onClick={onClose}>
+          <button type="button" className="button pill" onClick={onClose}>
             Cancel
           </button>
-          <button type="submit" className="button primary" disabled={!name.trim() || busy}>
+          <button type="submit" className="button primary pill icon-end" disabled={!name.trim() || busy}>
             Create
+            <ChevronRightIcon />
           </button>
         </div>
       </form>
     </Modal>
+  )
+}
+
+function UploadIcon() {
+  return (
+    <svg className="logo-drop-icon" viewBox="0 0 24 24" fill="none" aria-hidden>
+      <path d="M7.75 6.25L12 1.75L16.25 6.25" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M12 2.75V13.25" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M7.75 9.75H6.75C5.64543 9.75 4.75 10.6454 4.75 11.75V18.25C4.75 19.3546 5.64543 20.25 6.75 20.25H17.25C18.3546 20.25 19.25 19.3546 19.25 18.25V11.75C19.25 10.6454 18.3546 9.75 17.25 9.75H16.25" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
+function ChevronRightIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden>
+      <path d="M14 5.75L20.25 12L14 18.25" stroke="currentColor" strokeWidth={(1.5 * 24) / 14} strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M19.5 12H3.75" stroke="currentColor" strokeWidth={(1.5 * 24) / 14} strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
   )
 }
 

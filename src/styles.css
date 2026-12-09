@@ -197,6 +197,19 @@ select {
   color: var(--text);
 }
 
+.modal-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+.modal-close svg {
+  display: block;
+  width: var(--tl-space-6);
+  height: var(--tl-space-6);
+}
+
 .link-button {
   border: none;
   background: none;
@@ -223,11 +236,11 @@ select {
 .input:focus,
 .title-input:focus {
   border-color: var(--accent);
-  box-shadow: var(--tl-shadow-focus-ring);
+  box-shadow: none;
 }
 
-.title-input:focus {
-  box-shadow: none;
+.input:focus-visible {
+  outline: none;
 }
 
 .intro-text {
@@ -333,6 +346,12 @@ select.input:hover {
   display: flex;
   align-items: center;
   gap: var(--tl-space-3);
+  flex: 1;
+  min-width: 0;
+  justify-content: flex-end;
+}
+
+.topbar-actions .button {
   flex-shrink: 0;
 }
 
@@ -430,62 +449,88 @@ select.input:hover {
 .search {
   display: flex;
   align-items: center;
-  width: 80px;
+  flex: 0 1 auto;
+  min-width: 0;
+  /* No space token is near 240. */
+  width: 240px;
+  max-width: 100%;
   height: var(--tl-space-8);
   border: 1px solid var(--border-strong);
-  border-radius: var(--tl-radius-2);
+  border-radius: 999px;
   background: var(--surface);
   overflow: hidden;
-  transition: width 0.15s ease;
-}
-
-.search.open {
-  width: 240px;
+  cursor: text;
 }
 
 .search:focus-within {
   border-color: var(--accent);
-  box-shadow: var(--tl-shadow-focus-ring);
+  box-shadow: none;
 }
 
 .search-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--tl-space-2);
-  width: 80px;
-  height: var(--tl-space-8);
+  width: var(--tl-space-5);
+  height: var(--tl-space-5);
+  margin-left: var(--tl-space-3);
   flex-shrink: 0;
-  border: none;
-  background: none;
+  color: var(--text-muted);
+  transition: color 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.search:focus-within .search-icon {
   color: var(--text);
-  font: inherit;
-  font-weight: var(--tl-font-weight);
-  cursor: pointer;
-}
-
-.search.open .search-icon {
-  width: var(--tl-space-8);
-  gap: 0;
-}
-
-.search.open .search-label {
-  display: none;
 }
 
 .search input {
-  width: 0;
+  width: 100%;
   min-width: 0;
   flex: 1;
   height: 100%;
-  padding: 0;
+  padding: 0 var(--tl-space-3);
   border: none;
   background: transparent;
   outline: none;
+  color: var(--text);
 }
 
-.search.open input {
-  padding-right: var(--tl-space-3);
+.search input::placeholder {
+  color: var(--text-muted);
+}
+
+.search input::-webkit-search-decoration,
+.search input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+  display: none;
+}
+
+.search-clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--tl-space-7);
+  height: var(--tl-space-7);
+  margin-right: var(--tl-space-1);
+  border: none;
+  border-radius: 999px;
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.search-clear:hover {
+  background: var(--tl-color-low);
+  color: var(--text);
+}
+
+.search-empty {
+  margin: 0;
+  padding: var(--tl-space-8) 0;
+  text-align: center;
+  /* Same size as the empty-library heading. No type token is 20. */
+  font-size: var(--tl-space-6);
+  font-weight: var(--tl-font-weight-semibold);
+  color: var(--text);
 }
 
 .grid {
@@ -528,9 +573,29 @@ select.input:hover {
   text-decoration: none;
 }
 
+.project-card:not(.example-card) {
+  display: grid;
+  grid-template-rows: auto auto;
+  transition:
+    opacity 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.project-card:not(.example-card) .card-link {
+  display: grid;
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  grid-template-rows: subgrid;
+}
+
 .project-card:hover {
   border-color: var(--border-strong);
-  box-shadow: var(--tl-shadow-4);
+  /* No shadow token has an 8px blur. Shadow-1, blur opened to 8, opacity halved. */
+  box-shadow: 0px 1px 8px #00000020, 0px 1px 8px #0000000c;
+}
+
+.grid:has(.new-card:hover) .project-card {
+  opacity: 0.5;
 }
 
 .thumb {
@@ -574,7 +639,13 @@ select.input:hover {
 
 .card-meta {
   position: relative;
-  padding: var(--tl-space-4) var(--tl-space-control) var(--tl-space-4) var(--tl-space-4);
+  padding: var(--tl-space-4);
+}
+
+.project-card:not(.example-card) .card-title,
+.project-card:not(.example-card) .card-sub {
+  /* Clear the more button, which sits one meta-padding in from the edge. */
+  padding-right: calc(var(--tl-space-7) + var(--tl-space-4));
 }
 
 .card-progress {
@@ -609,9 +680,45 @@ select.input:hover {
 }
 
 .card-menu {
-  position: absolute;
-  right: var(--tl-space-2);
-  bottom: var(--tl-space-4);
+  position: relative;
+  grid-row: 2;
+  grid-column: 1;
+  justify-self: end;
+  align-self: center;
+  margin-right: var(--tl-space-4);
+  z-index: 2;
+}
+
+.card-menu .icon-button:active,
+.card-menu .icon-button[aria-expanded='true'] {
+  background: var(--tl-color-low);
+  color: var(--text);
+}
+
+.project-card:has(.menu) {
+  overflow: visible;
+  z-index: 3;
+}
+
+.project-card:has(.menu) .thumb {
+  border-radius: var(--radius) var(--radius) 0 0;
+}
+
+.card-menu .menu {
+  top: calc(100% + var(--tl-space-2) + var(--tl-space-1));
+  bottom: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--tl-space-2);
+  padding: var(--tl-space-3);
+  /* Pill radius of a 28px row, plus the 8px padding and the 1px border. */
+  border-radius: calc(var(--tl-space-7) / 2 + var(--tl-space-3) + 1px);
+}
+
+.card-menu .menu button {
+  height: var(--tl-space-7);
+  padding: 0 var(--tl-space-4);
+  border-radius: 999px;
 }
 
 .menu {
@@ -653,22 +760,23 @@ select.input:hover {
   justify-content: center;
   gap: var(--tl-space-2);
   min-height: 200px;
-  border-style: dashed;
+  border-style: solid;
   border-color: var(--border-strong);
-  background: transparent;
+  background: var(--surface);
   cursor: pointer;
   color: var(--text-muted);
   font-weight: var(--tl-font-weight);
+  transition: box-shadow 0.32s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .new-card:hover {
-  background: var(--surface);
   color: var(--text);
+  box-shadow: 0px 1px 8px #00000020, 0px 1px 8px #0000000c;
 }
 
 .new-card-plus {
-  font-size: var(--tl-space-7);
-  line-height: 1;
+  width: var(--tl-space-tool);
+  height: var(--tl-space-tool);
 }
 
 .empty {
@@ -698,6 +806,10 @@ select.input:hover {
 @media (prefers-reduced-motion: reduce) {
   .empty-mark {
     animation: none;
+  }
+
+  .search-icon {
+    transition: none;
   }
 }
 
@@ -932,7 +1044,7 @@ select.input:hover {
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: color-mix(in srgb, var(--tl-color-tooltip) 35%, transparent);
+  background: color-mix(in srgb, var(--tl-color-tooltip) 70%, transparent);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1010,6 +1122,12 @@ select.input:hover {
   background: var(--accent-soft);
 }
 
+.logo-drop-icon {
+  width: var(--tl-space-8);
+  height: var(--tl-space-8);
+  color: var(--text);
+}
+
 .logo-drop span {
   font-size: var(--tl-font-size-sm);
   font-weight: var(--tl-font-weight);
@@ -1020,6 +1138,21 @@ form .field + .field {
   margin-top: var(--tl-space-5);
   padding-top: var(--tl-space-5);
   border-top: 1px solid var(--border);
+}
+
+form .field + .field.logo-field {
+  margin-top: var(--tl-space-8);
+  padding-top: 0;
+  border-top: none;
+}
+
+.logo-field .logo-or,
+.logo-field select {
+  margin-top: var(--tl-space-3);
+}
+
+.logo-field + .modal-actions {
+  margin-top: var(--tl-space-8);
 }
 
 .modal-footer {
@@ -1109,8 +1242,7 @@ form .field + .field {
   flex-direction: column;
   gap: var(--tl-space-2);
   padding: var(--tl-space-3);
-  /* Pill radius of a 28px row, plus the 8px padding and the 1px border. */
-  border-radius: calc(var(--tl-space-7) / 2 + var(--tl-space-3) + 1px);
+  border-radius: var(--tl-radius-4);
 }
 
 .editor-menu .menu button {
@@ -1755,13 +1887,7 @@ form .field + .field {
   padding: 24px var(--tl-space-3) var(--tl-space-3);
   background: var(--surface);
   border: 1px solid var(--border);
-  /* Outer corner = inner pill radius + padding + border, so the curves share a center.
-     Top rows are taller than a token, so that radius uses the nearest space (32px). */
-  border-radius:
-    var(--tl-space-8)
-    var(--tl-space-8)
-    calc(var(--tl-space-8) / 2 + var(--tl-space-3) + 1px)
-    calc(var(--tl-space-8) / 2 + var(--tl-space-3) + 1px);
+  border-radius: var(--tl-radius-4);
   box-shadow: var(--tl-shadow-3);
 }
 
