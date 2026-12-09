@@ -35,7 +35,7 @@ import {
   type ThemeId,
 } from '../lib/types'
 
-const DEFAULT_FORMAT_IDS = ['square', 'vertical', 'landscape']
+const DEFAULT_FORMAT_IDS = ['landscape', 'square', 'classic']
 const DEFAULT_FORMATS = DEFAULT_FORMAT_IDS.map((id) => FORMATS.find((f) => f.id === id)!)
 const MORE_FORMATS = FORMATS.filter((f) => !DEFAULT_FORMAT_IDS.includes(f.id))
 /** Preview tabs. The small 16:9 is an export size only. */
