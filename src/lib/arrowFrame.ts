@@ -1,6 +1,6 @@
 import badgeUrl from '../assets/made-with-tldraw.png'
 import { paintBackdrop } from './backdrop'
-import { whiteInk, type PreparedLogo } from './logo'
+import { logoOnDark, whiteInk, type PreparedLogo } from './logo'
 import { drawTldrawToolbar, toolbarBox } from './penToolbar'
 import { themes, type ThemeColors } from './tokens'
 import { arrowCountOf, shapeColorOf, shapeOf, LOOP_SECONDS, type Settings, type ShapeKind } from './types'
@@ -83,7 +83,7 @@ export function renderArrowFrame(
       ctx.save()
       ctx.globalAlpha = opacity
       ctx.imageSmoothingQuality = 'high'
-      ctx.drawImage(logo.image, scene.logoX, scene.logoY, scene.logoW, scene.logoH)
+      ctx.drawImage(logoOnDark(logo, theme), scene.logoX, scene.logoY, scene.logoW, scene.logoH)
       ctx.restore()
     }
   }

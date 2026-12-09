@@ -1,4 +1,5 @@
 import { contrastRatio, hexToRgb, luminance, mix, rgbToHex, saturation, type RGB } from './color'
+import { themes, type ThemeColors } from './tokens'
 import type { Palette, ThemeId } from './types'
 
 /** A logo at least this bright is treated as light, and the canvas switches to dark. */
@@ -20,6 +21,10 @@ export interface PreparedLogo {
   samples: RGB[]
   /** True when the image has no transparent pixels (e.g. a logo on a white box). */
   isOpaque: boolean
+  /** True when the upload was an SVG, so it can be redrawn in white on a dark canvas. */
+  svg: boolean
+  /** White ink for an SVG on a dark background. Null for PNG uploads. */
+  white: HTMLCanvasElement | null
   /** Vertical centre of the visible ink, as a fraction of `height` from the top. */
   centerY: number
 }
@@ -132,6 +137,7 @@ export async function prepareLogo(blob: Blob): Promise<PreparedLogo> {
   trimmed.getContext('2d')!.drawImage(full, minX, minY, tw, th, 0, 0, tw, th)
 
   const { averageColor, brandColors, samples } = analyzeColors(trimmed)
+  const white = svg ? whiteSvg(trimmed) : null
 
   return {
     image: trimmed,
@@ -141,8 +147,31 @@ export async function prepareLogo(blob: Blob): Promise<PreparedLogo> {
     brandColors,
     samples,
     isOpaque: opaque,
+    svg,
+    white,
     centerY: weight > 0 ? (weightY / weight - minY) / th : 0.5,
   }
+}
+
+/** The logo to draw. SVG uploads become white ink on a dark canvas. */
+export function logoOnDark(logo: PreparedLogo, theme: ThemeColors): CanvasImageSource {
+  if (logo.svg && logo.white && theme.background === themes.dark.background) return logo.white
+  return logo.image
+}
+
+/** White ink, unless the mark is already white — then the original stays. */
+function whiteSvg(image: HTMLCanvasElement): HTMLCanvasElement {
+  const painted = whiteInk(image, image.width, image.height)
+  return hasVisibleInk(painted) ? painted : image
+}
+
+function hasVisibleInk(canvas: HTMLCanvasElement): boolean {
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })!
+  const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height)
+  for (let i = 3; i < data.length; i += 4) {
+    if (data[i] >= 8) return true
+  }
+  return false
 }
 
 function analyzeColors(source: HTMLCanvasElement): { averageColor: RGB; brandColors: string[]; samples: RGB[] } {

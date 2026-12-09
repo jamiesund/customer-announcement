@@ -1,5 +1,5 @@
 import { paintBackdrop } from './backdrop'
-import type { PreparedLogo } from './logo'
+import { logoOnDark, type PreparedLogo } from './logo'
 import { PEN_LINE_HEIGHT, penFont } from './penFonts'
 import { drawFreehand } from './penInk'
 import { cumulativeLengths, pointAlong, traceAlpha, type Pt } from './penTrace'
@@ -66,7 +66,7 @@ export function renderPenFrame(
 
   if (textAlpha > 0.001 && scene.textSize > 0) drawTyped(ctx, shown, scene, textAlpha, theme.ink)
   if (alpha > 0 && logo && scene.logoW > 0) {
-    drawLogo(ctx, logo, journey.segs, dist, scene, fillT, alpha, theme.ink)
+    drawLogo(ctx, logo, journey.segs, dist, scene, fillT, alpha, theme)
   }
 
   drawTldrawToolbar(ctx, W, H, 'pen', 0, 'arrow', theme)
@@ -288,13 +288,14 @@ function drawLogo(
   scene: Scene,
   fillT: number,
   alpha: number,
-  ink: string,
+  theme: ThemeColors,
 ) {
   const hasColor = logo.brandColors.length > 0
   const reveal = clamp(fillT)
+  const onDark = logoOnDark(logo, theme)
 
   ctx.save()
-  ctx.fillStyle = ink
+  ctx.fillStyle = theme.ink
   ctx.globalAlpha = (1 - reveal) * alpha
   drawInk(ctx, segs, 0, segs.length, dist, scene.logoStroke)
   ctx.restore()
@@ -303,7 +304,7 @@ function drawLogo(
   ctx.save()
   ctx.globalAlpha = reveal * alpha
   ctx.imageSmoothingQuality = 'high'
-  ctx.drawImage(hasColor ? logo.image : grayscaleOf(logo), scene.logoX, scene.logoY, scene.logoW, scene.logoH)
+  ctx.drawImage(onDark === logo.image && !hasColor ? grayscaleOf(logo) : onDark, scene.logoX, scene.logoY, scene.logoW, scene.logoH)
   ctx.restore()
 }
 
